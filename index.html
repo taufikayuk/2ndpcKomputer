@@ -1,0 +1,1876 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2NDPC KOMPUTER — Rekap Stok (SKU) & Laporan Keuangan</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <!-- SheetJS (Excel .xlsx) -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- jsPDF + AutoTable -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+  <!-- PDF.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .tab-active {
+      background-color: #4f46e5;
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(79, 70, 229, 0.25);
+    }
+    .card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 1rem;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+    .chat-prose p { margin-bottom: 0.45rem; }
+    .chat-prose ul { list-style-type: disc; padding-left: 1.25rem; margin-bottom: 0.45rem; }
+    .chat-prose strong { font-weight: 700; color: #0f172a; }
+    .chat-prose code { background: #f1f5f9; padding: 0.1rem 0.35rem; border-radius: 0.25rem; font-size: 0.85em; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ==================== HEADER / UTILITY BAR ==================== -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-col gap-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <!-- Brand -->
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-indigo-800 flex items-center justify-center text-white shadow-md shadow-indigo-200 shrink-0">
+            <i data-lucide="cpu" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 leading-tight">2NDPC KOMPUTER</h1>
+            <p class="text-[11px] sm:text-xs text-slate-500 font-medium">Rekap Stok per SKU (Impor &amp; Lokal) &amp; Laporan Keuangan</p>
+          </div>
+        </div>
+
+        <!-- Utility Buttons -->
+        <div class="flex flex-wrap items-center gap-2">
+          <div id="cloudSyncBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-700 text-xs font-bold">
+            <span id="cloudSyncDot" class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+            <span id="cloudSyncText">Menghubungkan Cloud...</span>
+          </div>
+          <button onclick="switchTab('dashboard')" id="headerAlertBtn" class="hidden items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold hover:bg-rose-100 transition">
+            <i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i>
+            <span id="headerAlertText">0 Alert</span>
+          </button>
+          <button onclick="backupJSON()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition" title="Unduh cadangan seluruh data JSON">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i> <span class="hidden sm:inline">Backup JSON</span>
+          </button>
+          <label class="cursor-pointer px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition" title="Pulihkan data dari file JSON">
+            <i data-lucide="upload" class="w-3.5 h-3.5"></i> <span class="hidden sm:inline">Restore JSON</span>
+            <input type="file" accept=".json" class="hidden" onchange="restoreJSON(event)" />
+          </label>
+        </div>
+      </div>
+
+      <!-- 5 Main Tabs Navigation -->
+      <nav class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+        <button onclick="switchTab('dashboard')" id="tab-dashboard" class="tab-btn tab-active flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all whitespace-nowrap">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Dashboard
+        </button>
+        <button onclick="switchTab('stok')" id="tab-stok" class="tab-btn flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 transition-all whitespace-nowrap">
+          <i data-lucide="package" class="w-4 h-4"></i> Stok &amp; Input (SKU)
+          <span id="navLowStockBadge" class="hidden px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-rose-500 text-white">0</span>
+        </button>
+        <button onclick="switchTab('penjualan')" id="tab-penjualan" class="tab-btn flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 transition-all whitespace-nowrap">
+          <i data-lucide="trending-up" class="w-4 h-4"></i> Penjualan
+        </button>
+        <button onclick="switchTab('pengeluaran')" id="tab-pengeluaran" class="tab-btn flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 transition-all whitespace-nowrap">
+          <i data-lucide="wallet" class="w-4 h-4"></i> Pengeluaran
+        </button>
+        <button onclick="switchTab('gemini')" id="tab-gemini" class="tab-btn flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-100 transition-all whitespace-nowrap">
+          <i data-lucide="sparkles" class="w-4 h-4 text-indigo-500"></i> Tanya Gemini
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ==================== MAIN CONTENT ==================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- ==================== TAB 1: DASHBOARD ==================== -->
+    <section id="view-dashboard" class="space-y-6">
+      <!-- Global Filter & Admin Settings Bar -->
+      <div class="card p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-gradient-to-r from-indigo-50/70 via-white to-emerald-50/50">
+        <div>
+          <h2 class="text-base font-extrabold text-slate-900">Ringkasan Bisnis &amp; Komparasi Impor vs Lokal</h2>
+          <p class="text-xs text-slate-500">Pantau stok per SKU, alert restock berbasis lead time, omzet, modal (+admin), dan laba bersih.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <div class="flex items-center gap-1.5 bg-white border border-slate-200 rounded-xl px-2.5 py-1.5">
+            <span class="text-[11px] font-semibold text-slate-500">Sumber:</span>
+            <select id="dashSourceFilter" onchange="renderDashboard()" class="text-xs font-bold text-slate-800 bg-transparent focus:outline-none">
+              <option value="all">Semua</option>
+              <option value="IMPOR">IMPOR</option>
+              <option value="LOKAL">LOKAL</option>
+            </select>
+          </div>
+          <div class="flex items-center gap-1.5 bg-white border border-slate-200 rounded-xl px-2.5 py-1.5">
+            <span class="text-[11px] font-semibold text-slate-500">Bulan:</span>
+            <select id="dashMonthFilter" onchange="renderDashboard()" class="text-xs font-bold text-slate-800 bg-transparent focus:outline-none">
+              <option value="all">Semua Bulan</option>
+            </select>
+          </div>
+          <div class="flex items-center gap-1.5 bg-white border border-slate-200 rounded-xl px-2.5 py-1">
+            <span class="text-[11px] font-semibold text-slate-500">Admin:</span>
+            <input type="number" id="dashAdminPct" min="0" max="50" step="0.5" value="11" onchange="syncAdminFromDash()"
+              class="w-12 text-xs font-extrabold text-indigo-700 text-center bg-indigo-50 rounded-lg py-0.5 focus:outline-none" />
+            <span class="text-xs font-bold text-slate-600">%</span>
+          </div>
+          <div class="inline-flex rounded-xl bg-slate-100 p-0.5 border border-slate-200">
+            <button id="dashBtnAdminCost" onclick="setGlobalAdminMode('on_cost')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition bg-white text-indigo-700 shadow-sm">
+              dari Modal
+            </button>
+            <button id="dashBtnAdminSell" onclick="setGlobalAdminMode('on_sell')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition text-slate-600">
+              dari Jual
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- KPI Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <div class="card p-4">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Total Unit Stok</span>
+            <span class="p-1.5 rounded-lg bg-slate-100 text-slate-600"><i data-lucide="boxes" class="w-4 h-4"></i></span>
+          </div>
+          <p id="kpiTotalUnits" class="text-2xl font-extrabold text-slate-900">0</p>
+          <p id="kpiSkuCount" class="text-xs text-slate-500 mt-1">0 SKU aktif</p>
+        </div>
+        <div class="card p-4">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Modal (+Admin)</span>
+            <span class="p-1.5 rounded-lg bg-amber-50 text-amber-600"><i data-lucide="coins" class="w-4 h-4"></i></span>
+          </div>
+          <p id="kpiStockModalAdmin" class="text-xl font-extrabold text-slate-900">Rp 0</p>
+          <p id="kpiStockPure" class="text-[11px] text-slate-500 mt-1">Murni: Rp 0</p>
+        </div>
+        <div class="card p-4">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Potensi Omzet</span>
+            <span class="p-1.5 rounded-lg bg-indigo-50 text-indigo-600"><i data-lucide="trending-up" class="w-4 h-4"></i></span>
+          </div>
+          <p id="kpiPotRev" class="text-xl font-extrabold text-indigo-700">Rp 0</p>
+          <p id="kpiSalesReal" class="text-[11px] text-slate-500 mt-1">Terjual: Rp 0</p>
+        </div>
+        <div class="card p-4">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Proyeksi Laba</span>
+            <span class="p-1.5 rounded-lg bg-emerald-50 text-emerald-600"><i data-lucide="badge-dollar-sign" class="w-4 h-4"></i></span>
+          </div>
+          <p id="kpiProjProfit" class="text-xl font-extrabold text-emerald-600">Rp 0</p>
+          <p id="kpiAvgMargin" class="text-[11px] text-slate-500 mt-1">Margin rata-rata: 0%</p>
+        </div>
+        <div class="card p-4 bg-gradient-to-br from-indigo-600 to-indigo-800 text-white border-none">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-[11px] font-bold text-indigo-100 uppercase tracking-wider">Total Pengeluaran</span>
+            <span class="p-1.5 rounded-lg bg-white/15 text-white"><i data-lucide="receipt" class="w-4 h-4"></i></span>
+          </div>
+          <p id="kpiTotalExpense" class="text-xl font-extrabold">Rp 0</p>
+          <p id="kpiExpenseCount" class="text-[11px] text-indigo-100 mt-1">0 catatan</p>
+        </div>
+      </div>
+
+      <!-- Impor vs Lokal Comparison Strip -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="card p-4 border-l-4 border-l-indigo-500 flex items-center justify-between gap-4">
+          <div>
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-extrabold uppercase tracking-wider mb-1">
+              <i data-lucide="plane" class="w-3 h-3"></i> Stok IMPOR
+            </span>
+            <p id="compImportUnits" class="text-lg font-extrabold text-slate-900">0 unit • 0 SKU</p>
+            <p class="text-[11px] text-slate-500">Lead time panjang (disarankan Min Stok &ge; 10)</p>
+          </div>
+          <div class="text-right">
+            <p class="text-[10px] font-bold text-slate-400 uppercase">Modal Mengendap</p>
+            <p id="compImportModal" class="text-base font-extrabold text-indigo-700">Rp 0</p>
+          </div>
+        </div>
+        <div class="card p-4 border-l-4 border-l-emerald-500 flex items-center justify-between gap-4">
+          <div>
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-extrabold uppercase tracking-wider mb-1">
+              <i data-lucide="truck" class="w-3 h-3"></i> Stok LOKAL
+            </span>
+            <p id="compLocalUnits" class="text-lg font-extrabold text-slate-900">0 unit • 0 SKU</p>
+            <p class="text-[11px] text-slate-500">Lead time cepat (disarankan Min Stok 3–5)</p>
+          </div>
+          <div class="text-right">
+            <p class="text-[10px] font-bold text-slate-400 uppercase">Modal Mengendap</p>
+            <p id="compLocalModal" class="text-base font-extrabold text-emerald-700">Rp 0</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Charts -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="card p-5 lg:col-span-2">
+          <h3 class="text-sm font-bold text-slate-900">Perbandingan Modal (+Admin) vs Omzet vs Laba per SKU</h3>
+          <p class="text-xs text-slate-500 mb-4">Proyeksi nilai aktif berdasarkan sisa stok tiap SKU.</p>
+          <div class="relative w-full h-72">
+            <canvas id="skuChart"></canvas>
+          </div>
+        </div>
+        <div class="card p-5">
+          <h3 class="text-sm font-bold text-slate-900">Proporsi Modal: Impor vs Lokal</h3>
+          <p class="text-xs text-slate-500 mb-4">Distribusi modal stok yang sedang mengendap.</p>
+          <div class="relative w-full h-72">
+            <canvas id="sourceChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="card p-5 lg:col-span-2">
+          <h3 class="text-sm font-bold text-slate-900">Grafik Penjualan, Pengeluaran &amp; Laba per Bulan</h3>
+          <p class="text-xs text-slate-500 mb-4">Menampilkan tren arus kas dan profitabilitas bulanan.</p>
+          <div class="relative w-full h-64">
+            <canvas id="monthlyChart"></canvas>
+          </div>
+        </div>
+        <div class="card p-5">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <i data-lucide="bell-ring" class="w-4 h-4 text-rose-500"></i> Pengingat Stok Menipis
+              </h3>
+              <p class="text-xs text-slate-500">SKU dengan sisa qty &le; Min Stok.</p>
+            </div>
+          </div>
+          <div id="lowStockPanel" class="space-y-2.5 max-h-60 overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: STOK & INPUT (SKU) ==================== -->
+    <section id="view-stok" class="hidden space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-extrabold text-slate-900">Stok per SKU &amp; Input Barang (Impor / Lokal)</h2>
+          <p class="text-xs text-slate-500">Kelola stok terpisah berdasarkan sumber <strong>IMPOR</strong> (PDF Taobao) dan <strong>LOKAL</strong> (supplier dalam negeri).</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="openLocalModal()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition">
+            <i data-lucide="truck" class="w-4 h-4"></i> + Input Stok Lokal
+          </button>
+          <button onclick="openImportPdfModal()" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition">
+            <i data-lucide="file-up" class="w-4 h-4"></i> + Import PDF Faktur (Impor)
+          </button>
+          <button onclick="exportStockExcel()" class="px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition">
+            <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-600"></i> Export Excel
+          </button>
+        </div>
+      </div>
+
+      <!-- Filter & Search -->
+      <div class="card p-3 flex flex-col md:flex-row gap-3">
+        <div class="relative flex-1">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+          <input type="text" id="stockSearch" oninput="renderStockTable()" placeholder="Cari kode SKU, nama produk, atau supplier..."
+            class="w-full pl-9 pr-4 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <select id="stockSourceFilter" onchange="renderStockTable()" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <option value="all">Semua Sumber</option>
+          <option value="IMPOR">IMPOR</option>
+          <option value="LOKAL">LOKAL</option>
+        </select>
+        <select id="stockStatusFilter" onchange="renderStockTable()" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <option value="all">Semua Status</option>
+          <option value="aman">Stok Aman</option>
+          <option value="menipis">Stok Menipis (&le; Min)</option>
+          <option value="habis">Stok Habis (0)</option>
+        </select>
+      </div>
+
+      <!-- Stock Table -->
+      <div class="card overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+              <tr>
+                <th class="px-4 py-3.5">SKU</th>
+                <th class="px-4 py-3.5">Produk</th>
+                <th class="px-3 py-3.5 text-center">Sumber</th>
+                <th class="px-3 py-3.5 text-center">Qty</th>
+                <th class="px-3 py-3.5 text-center">Min Stok</th>
+                <th class="px-4 py-3.5 text-right">Modal Murni/pcs</th>
+                <th class="px-4 py-3.5 text-right">Modal Final (+Adm)</th>
+                <th class="px-4 py-3.5 text-right">Harga Jual</th>
+                <th class="px-4 py-3.5 text-right">Est. Laba/pcs</th>
+                <th class="px-4 py-3.5 text-center">Aksi Cepat</th>
+              </tr>
+            </thead>
+            <tbody id="stockTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: PENJUALAN (PENGHASILAN) ==================== -->
+    <section id="view-penjualan" class="hidden space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-extrabold text-slate-900">Penjualan (Penghasilan)</h2>
+          <p class="text-xs text-slate-500">Pilih SKU (diurutkan FIFO dari tanggal masuk tertua). Laba bersih dihitung otomatis sesuai mode admin.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="exportSalesPDF()" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition">
+            <i data-lucide="file-text" class="w-4 h-4"></i> Export PDF
+          </button>
+          <button onclick="exportSalesExcel()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition">
+            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Export Excel
+          </button>
+          <button onclick="downloadSalesTemplate()" class="px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i> Template
+          </button>
+          <label class="cursor-pointer px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition">
+            <i data-lucide="upload" class="w-3.5 h-3.5"></i> Import Excel
+            <input type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="importSalesExcel(event)" />
+          </label>
+        </div>
+      </div>
+
+      <!-- Global Sales Settings -->
+      <div class="card p-4 bg-gradient-to-r from-slate-50 via-white to-indigo-50/60 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="flex flex-wrap items-center gap-3">
+          <div class="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-1.5">
+            <label class="text-xs font-semibold text-slate-600">Biaya Admin:</label>
+            <input type="number" id="globalAdminPct" min="0" max="50" step="0.5" value="11" onchange="saveGlobalSettings()"
+              class="w-14 text-sm font-bold text-indigo-700 text-center bg-indigo-50 rounded-lg px-1.5 py-0.5 focus:outline-none" />
+            <span class="text-xs font-bold text-slate-600">%</span>
+          </div>
+          <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
+            <button id="btnAdminOnCost" onclick="setGlobalAdminMode('on_cost')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-white text-indigo-700 shadow-sm">
+              Admin dari Modal
+            </button>
+            <button id="btnAdminOnSell" onclick="setGlobalAdminMode('on_sell')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition text-slate-600">
+              Admin dari Harga Jual
+            </button>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-3">
+          <div class="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-1.5">
+            <label class="text-xs font-semibold text-slate-600">Default Packing:</label>
+            <input type="number" id="globalPacking" min="0" value="0" onchange="saveGlobalSettings()"
+              class="w-20 text-xs font-bold text-slate-800 text-right bg-slate-50 rounded-lg px-2 py-1 focus:outline-none" />
+          </div>
+          <div class="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-1.5">
+            <label class="text-xs font-semibold text-slate-600">Cadangan RMA:</label>
+            <input type="number" id="globalRmaPct" min="0" max="50" step="0.5" value="0" onchange="saveGlobalSettings()"
+              class="w-14 text-xs font-bold text-slate-800 text-center bg-slate-50 rounded-lg px-1.5 py-1 focus:outline-none" />
+            <span class="text-xs font-bold text-slate-600">%</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Add Sale Form -->
+      <div class="card p-5">
+        <h3 class="text-sm font-bold text-slate-900 mb-3 flex items-center gap-2">
+          <i data-lucide="plus-circle" class="w-4 h-4 text-emerald-600"></i> Form Catat Penjualan Baru (Smart Search SKU / Nama Barang)
+        </h3>
+        <form onsubmit="submitSaleForm(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <!-- Smart Searchable Autocomplete Combobox -->
+          <div class="sm:col-span-2 relative" id="saleComboboxWrapper">
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Cari SKU atau Nama Barang (FIFO)</label>
+            <input type="hidden" id="saleStockId" required />
+            <div class="relative">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+              <input type="text" id="saleSearchInput" autocomplete="off"
+                placeholder="Ketik SKU atau nama barang (mis: lnv 10, hp 240, cfh)..."
+                onfocus="openSaleDropdown()"
+                oninput="onSaleSearchInput()"
+                onkeydown="onSaleSearchKeydown(event)"
+                class="w-full pl-9 pr-9 py-2 rounded-xl border border-slate-200 text-sm bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 transition" />
+              <button type="button" id="saleClearBtn" onclick="clearSaleSelection()" title="Hapus pilihan"
+                class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-600 items-center justify-center text-xs font-bold leading-none transition">&times;</button>
+            </div>
+            <!-- Floating Suggestion Dropdown -->
+            <div id="saleDropdown" class="hidden absolute z-40 left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-xl shadow-xl max-h-72 overflow-y-auto divide-y divide-slate-100"></div>
+            <!-- Selected Item Stock & Live Info Hint -->
+            <div id="saleSelectedHint" class="hidden mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200">
+              <span id="saleHintStock" class="font-semibold text-slate-700"></span>
+              <span id="saleHintProfit" class="font-bold text-emerald-700"></span>
+            </div>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tanggal</label>
+            <input type="date" id="saleDate" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Channel</label>
+            <select id="saleChannel" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="Tokopedia">Tokopedia</option>
+              <option value="Shopee">Shopee</option>
+              <option value="Lazada">Lazada</option>
+              <option value="Offline">Offline / WA</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Qty Terjual</label>
+            <input type="number" id="saleQty" required min="1" value="1" oninput="updateSaleLivePreview()" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Harga Jual / pcs (Rp)</label>
+            <input type="number" id="salePrice" required min="0" oninput="updateSaleLivePreview()" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Packing Total (Rp)</label>
+            <input type="number" id="salePacking" min="0" value="0" oninput="updateSaleLivePreview()" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">RMA (% omzet) / Catatan</label>
+            <div class="flex gap-2">
+              <input type="number" id="saleRmaPct" min="0" max="50" step="0.5" value="0" oninput="updateSaleLivePreview()" class="w-20 px-2 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" title="Persentase RMA" />
+              <input type="text" id="saleNote" placeholder="Catatan..." class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold whitespace-nowrap transition">Simpan</button>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <!-- Filter & Sales Table -->
+      <div class="card p-3 flex flex-col sm:flex-row gap-3">
+        <input type="text" id="salesSearch" oninput="renderSalesTable()" placeholder="Cari SKU, nama produk, atau catatan..."
+          class="flex-1 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        <select id="salesSourceFilter" onchange="renderSalesTable()" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700">
+          <option value="all">Semua Sumber</option>
+          <option value="IMPOR">IMPOR</option>
+          <option value="LOKAL">LOKAL</option>
+        </select>
+        <select id="salesMonthFilter" onchange="renderSalesTable()" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700">
+          <option value="all">Semua Bulan</option>
+        </select>
+        <select id="salesChannelFilter" onchange="renderSalesTable()" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700">
+          <option value="all">Semua Channel</option>
+          <option value="Tokopedia">Tokopedia</option>
+          <option value="Shopee">Shopee</option>
+          <option value="Lazada">Lazada</option>
+          <option value="Offline">Offline</option>
+        </select>
+      </div>
+
+      <div class="card overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+              <tr>
+                <th class="px-4 py-3">Tanggal</th>
+                <th class="px-4 py-3">SKU &amp; Produk</th>
+                <th class="px-3 py-3 text-center">Sumber</th>
+                <th class="px-3 py-3 text-center">Channel</th>
+                <th class="px-3 py-3 text-center">Qty</th>
+                <th class="px-4 py-3 text-right">Omzet</th>
+                <th class="px-4 py-3 text-right">HPP</th>
+                <th class="px-4 py-3 text-right">Admin / Pack / RMA</th>
+                <th class="px-4 py-3 text-right">Laba Bersih</th>
+                <th class="px-3 py-3 text-center">Hapus</th>
+              </tr>
+            </thead>
+            <tbody id="salesTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: PENGELUARAN ==================== -->
+    <section id="view-pengeluaran" class="hidden space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-extrabold text-slate-900">Laporan Pengeluaran</h2>
+          <p class="text-xs text-slate-500">Catat belanja impor/lokal, ongkir/cargo, packing, operasional, dan RMA.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="exportExpensesExcel()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition">
+            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Export Excel
+          </button>
+          <button onclick="downloadExpensesTemplate()" class="px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i> Template
+          </button>
+          <label class="cursor-pointer px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition">
+            <i data-lucide="upload" class="w-3.5 h-3.5"></i> Import Excel
+            <input type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="importExpensesExcel(event)" />
+          </label>
+        </div>
+      </div>
+
+      <!-- Summary per Category -->
+      <div id="expenseCategorySummary" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3"></div>
+
+      <!-- Add/Edit Expense Form -->
+      <div class="card p-5">
+        <h3 id="expenseFormTitle" class="text-sm font-bold text-slate-900 mb-3">Tambah Pengeluaran</h3>
+        <form onsubmit="submitExpenseForm(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+          <input type="hidden" id="expEditId" />
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tanggal</label>
+            <input type="date" id="expDate" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Kategori</label>
+            <select id="expCategory" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="Belanja Impor">Belanja Impor</option>
+              <option value="Belanja Lokal">Belanja Lokal</option>
+              <option value="Ongkir/Cargo">Ongkir/Cargo</option>
+              <option value="Packing">Packing</option>
+              <option value="RMA/Garansi">RMA/Garansi</option>
+              <option value="Operasional">Operasional</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Sumber</label>
+            <select id="expSource" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="IMPOR">IMPOR</option>
+              <option value="LOKAL">LOKAL</option>
+              <option value="UMUM">UMUM</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">SKU Terkait (Opsional)</label>
+            <input type="text" id="expSku" placeholder="IMP-... / LOK-..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Nominal (Rp)</label>
+            <input type="number" id="expAmount" required min="1" placeholder="100000" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div class="flex items-end gap-2">
+            <button type="submit" class="flex-1 py-2 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition">Simpan</button>
+            <button type="button" id="expCancelEditBtn" onclick="resetExpenseForm()" class="hidden py-2 px-3 rounded-xl bg-slate-200 text-slate-700 text-xs font-bold">Batal</button>
+          </div>
+          <div class="sm:col-span-2 lg:col-span-6">
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Keterangan</label>
+            <input type="text" id="expDesc" required placeholder="Contoh: Belanja Taobao / Kulakan Supplier Lokal / Ongkir cargo" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </form>
+      </div>
+
+      <!-- Filter & Expenses Table -->
+      <div class="card p-3 flex flex-col sm:flex-row gap-3">
+        <select id="expSourceFilter" onchange="renderExpensesTable()" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700">
+          <option value="all">Semua Sumber</option>
+          <option value="IMPOR">IMPOR</option>
+          <option value="LOKAL">LOKAL</option>
+          <option value="UMUM">UMUM</option>
+        </select>
+        <select id="expMonthFilter" onchange="renderExpensesTable()" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700">
+          <option value="all">Semua Bulan</option>
+        </select>
+        <select id="expCatFilter" onchange="renderExpensesTable()" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700">
+          <option value="all">Semua Kategori</option>
+          <option value="Belanja Impor">Belanja Impor</option>
+          <option value="Belanja Lokal">Belanja Lokal</option>
+          <option value="Ongkir/Cargo">Ongkir/Cargo</option>
+          <option value="Packing">Packing</option>
+          <option value="RMA/Garansi">RMA/Garansi</option>
+          <option value="Operasional">Operasional</option>
+        </select>
+      </div>
+
+      <div class="card overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+              <tr>
+                <th class="px-4 py-3">Tanggal</th>
+                <th class="px-4 py-3">Kategori</th>
+                <th class="px-3 py-3 text-center">Sumber</th>
+                <th class="px-4 py-3">Keterangan</th>
+                <th class="px-4 py-3">SKU</th>
+                <th class="px-4 py-3 text-right">Nominal</th>
+                <th class="px-4 py-3 text-center">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="expensesTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 5: TANYA GEMINI ==================== -->
+    <section id="view-gemini" class="hidden space-y-4">
+      <div class="card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-gradient-to-r from-indigo-50 via-white to-violet-50">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white flex items-center justify-center shrink-0">
+            <i data-lucide="sparkles" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h2 class="text-sm font-extrabold text-slate-900">Asisten Bisnis Gemini AI</h2>
+            <p class="text-[11px] text-slate-500">Membaca otomatis SKU (IMPOR &amp; LOKAL), stok menipis, penjualan, pengeluaran &amp; mode admin.</p>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <input type="password" id="geminiApiKeyInput" placeholder="API Key pribadi (opsional offline)" onchange="saveGeminiKey()"
+            class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs w-52 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <button onclick="clearChat()" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-600">
+            Bersihkan
+          </button>
+        </div>
+      </div>
+
+      <div class="card flex flex-col h-[64vh] min-h-[460px] overflow-hidden">
+        <!-- Quick Prompts -->
+        <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center gap-2 overflow-x-auto no-scrollbar">
+          <span class="text-[11px] font-bold text-slate-400 uppercase shrink-0">Cepat:</span>
+          <button onclick="sendQuickPrompt('Analisis Margin Impor vs Lokal')" class="px-3 py-1.5 rounded-full bg-white border border-slate-200 hover:border-indigo-300 hover:text-indigo-700 text-xs font-medium text-slate-700 whitespace-nowrap">
+            Analisis Margin Impor vs Lokal
+          </button>
+          <button onclick="sendQuickPrompt('Cek SKU yang Perlu Restock')" class="px-3 py-1.5 rounded-full bg-white border border-slate-200 hover:border-indigo-300 hover:text-indigo-700 text-xs font-medium text-slate-700 whitespace-nowrap">
+            Cek SKU yang Perlu Restock
+          </button>
+          <button onclick="sendQuickPrompt('Ringkasan Keuangan Bulan Ini')" class="px-3 py-1.5 rounded-full bg-white border border-slate-200 hover:border-indigo-300 hover:text-indigo-700 text-xs font-medium text-slate-700 whitespace-nowrap">
+            Ringkasan Keuangan Bulan Ini
+          </button>
+          <button onclick="sendQuickPrompt('Strategi Harga Jual')" class="px-3 py-1.5 rounded-full bg-white border border-slate-200 hover:border-indigo-300 hover:text-indigo-700 text-xs font-medium text-slate-700 whitespace-nowrap">
+            Strategi Harga Jual
+          </button>
+        </div>
+
+        <div id="chatMessages" class="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-50/40"></div>
+
+        <form onsubmit="handleChatSubmit(event)" class="p-3 bg-white border-t border-slate-200 flex items-center gap-2">
+          <input type="text" id="chatInput" placeholder="Tanyakan analisis SKU, margin Impor vs Lokal, atau strategi..."
+            class="flex-1 px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <button type="submit" id="chatSendBtn" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-sm font-semibold flex items-center gap-1.5">
+            Kirim <i data-lucide="send" class="w-4 h-4"></i>
+          </button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- Modal: + Input Stok Lokal (Manual) -->
+  <div id="localModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-emerald-50/60">
+        <div>
+          <h3 class="text-base font-extrabold text-slate-900 flex items-center gap-2">
+            <i data-lucide="truck" class="w-4 h-4 text-emerald-600"></i> Input Stok Lokal (Kulakan Dalam Negeri)
+          </h3>
+          <p class="text-[11px] text-slate-500">HPP otomatis dihitung dari (Harga Beli + Ongkir Lokal) ÷ Qty.</p>
+        </div>
+        <button onclick="closeLocalModal()" class="p-1.5 rounded-lg hover:bg-slate-200 text-slate-600"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <form onsubmit="saveLocalStock(event)" class="p-5 space-y-3.5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Kode SKU (Otomatis)</label>
+            <input type="text" id="locSku" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-bold text-emerald-700 bg-emerald-50/40" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Tanggal Masuk</label>
+            <input type="date" id="locDate" required onchange="refreshLocalSkuCode()" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Produk</label>
+          <input type="text" id="locName" required placeholder="Contoh: PSU Lenovo 10-pin 210W Bekas Mulus" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Supplier Lokal</label>
+          <input type="text" id="locSupplier" placeholder="Contoh: Toko Jaya Jakarta / Tokopedia" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+        </div>
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Qty</label>
+            <input type="number" id="locQty" required min="1" value="1" oninput="calcLocalHpp()" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-bold" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Harga Beli/pcs (Rp)</label>
+            <input type="number" id="locBuyPrice" required min="0" value="0" oninput="calcLocalHpp()" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Ongkir Lokal (Rp)</label>
+            <input type="number" id="locShipping" min="0" value="0" oninput="calcLocalHpp()" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Min Stok (Default 5)</label>
+            <input type="number" id="locMinStock" required min="0" value="5" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-bold" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Harga Jual/pcs (Rp)</label>
+            <input type="number" id="locSellPrice" required min="0" value="0" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-bold text-indigo-700" />
+          </div>
+        </div>
+        <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between text-xs">
+          <span class="font-semibold text-amber-800">HPP Murni / pcs (otomatis):</span>
+          <span id="locHppPreview" class="text-sm font-extrabold text-amber-900">Rp 0</span>
+        </div>
+        <label class="inline-flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700">
+          <input type="checkbox" id="locRecordExpense" checked class="w-4 h-4 rounded text-emerald-600" />
+          Catat otomatis ke Tab Pengeluaran (Belanja Lokal &amp; Ongkir)
+        </label>
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" onclick="closeLocalModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold">Batal</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Simpan Stok Lokal</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: + Import PDF Faktur (IMPOR) -->
+  <div id="importPdfModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-4xl w-full shadow-2xl border border-slate-200 my-8 overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-indigo-50/60">
+        <div>
+          <h3 class="text-base font-extrabold text-slate-900">Import PDF Faktur (Sumber: IMPOR)</h3>
+          <p class="text-xs text-slate-500">Unggah PDF Taobao untuk membaca item otomatis (PDF.js + opsi Gemini AI) lalu alokasikan modal Rupiah per SKU.</p>
+        </div>
+        <button onclick="closeImportPdfModal()" class="p-1.5 rounded-lg hover:bg-slate-200 text-slate-600"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+
+      <div class="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
+        <div class="p-4 rounded-xl border-2 border-dashed border-indigo-200 bg-indigo-50/30 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div class="text-xs text-slate-600">
+            <p class="font-bold text-slate-800 mb-0.5">Langkah 1: Pilih File PDF Faktur (Opsional)</p>
+            <p>Sistem mengekstrak teks PDF dan menghasilkan daftar SKU otomatis berawalan <code>IMP-</code>.</p>
+          </div>
+          <label class="cursor-pointer px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 shrink-0">
+            <i data-lucide="file-up" class="w-4 h-4"></i> Pilih PDF
+            <input type="file" accept=".pdf" class="hidden" onchange="handlePdfUpload(event)" />
+          </label>
+        </div>
+        <div id="pdfStatusText" class="hidden text-xs font-medium px-3 py-2 rounded-lg bg-slate-100 text-slate-700"></div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Prefix SKU Impor</label>
+            <input type="text" id="impPrefixCode" oninput="recalcImportPreview()" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Tanggal Masuk</label>
+            <input type="date" id="impBatchDate" onchange="updateImpPrefix()" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Metode Alokasi Modal</label>
+            <select id="impAllocMode" onchange="recalcImportPreview()" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="proportional">Proporsional Nilai (harga barang)</option>
+              <option value="equal">Bagi Rata per Unit</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Total Bayar Rupiah (Belanja)</label>
+            <input type="number" id="impTotalSpend" oninput="recalcImportPreview()" placeholder="24500000" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Biaya Tambahan / Cargo (Rp)</label>
+            <input type="number" id="impTotalCargo" oninput="recalcImportPreview()" placeholder="2694000" value="0" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div class="flex items-end pb-1.5">
+            <label class="inline-flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700">
+              <input type="checkbox" id="impRecordExpense" checked class="w-4 h-4 rounded text-indigo-600" />
+              Catat otomatis ke Tab Pengeluaran
+            </label>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <h4 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Review &amp; Edit Item SKU Impor</h4>
+            <button type="button" onclick="addImportRow()" class="px-3 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700">+ Baris SKU</button>
+          </div>
+          <div class="overflow-x-auto border border-slate-200 rounded-xl">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
+                <tr>
+                  <th class="px-2 py-2 w-36">Kode SKU</th>
+                  <th class="px-2 py-2">Nama Produk</th>
+                  <th class="px-2 py-2 w-14 text-center">Qty</th>
+                  <th class="px-2 py-2 w-20 text-right">Net RMB</th>
+                  <th class="px-2 py-2 w-24 text-right">Harga Jual</th>
+                  <th class="px-2 py-2 w-14 text-center">Min</th>
+                  <th class="px-2 py-2 w-24 text-right bg-amber-50/60">Modal/pcs</th>
+                  <th class="px-2 py-2 w-8 text-center"></th>
+                </tr>
+              </thead>
+              <tbody id="importRowsBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-5 py-3.5 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-2">
+        <button onclick="closeImportPdfModal()" class="px-4 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-semibold">Batal</button>
+        <button onclick="saveImportedBatch()" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm">Simpan SKU Impor</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Edit Single Stock SKU -->
+  <div id="stockModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 id="stockModalTitle" class="text-base font-bold text-slate-900">Edit Item SKU</h3>
+        <button onclick="closeStockModal()" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <form onsubmit="saveStockItem(event)" class="p-5 space-y-3.5">
+        <input type="hidden" id="stId" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Kode SKU</label>
+            <input type="text" id="stSku" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-bold" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Sumber</label>
+            <select id="stSource" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-slate-50 font-semibold">
+              <option value="IMPOR">IMPOR</option>
+              <option value="LOKAL">LOKAL</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Produk</label>
+          <input type="text" id="stName" required class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Qty Sisa</label>
+            <input type="number" id="stQty" required min="0" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-bold" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Min Stok (Alert)</label>
+            <input type="number" id="stMinStock" required min="0" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-bold" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Modal Murni/pcs (Rp)</label>
+            <input type="number" id="stPureCost" required min="0" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Harga Jual (Rp)</label>
+            <input type="number" id="stSellPrice" required min="0" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+          </div>
+        </div>
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" onclick="closeStockModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold">Batal</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">Simpan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Quick Restock / Quick Sale -->
+  <div id="quickActionModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 id="qaTitle" class="text-base font-bold text-slate-900">Aksi Cepat</h3>
+        <button onclick="closeQuickActionModal()" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <form onsubmit="submitQuickAction(event)" class="p-5 space-y-3.5">
+        <input type="hidden" id="qaStockId" />
+        <input type="hidden" id="qaMode" />
+        <div>
+          <p id="qaName" class="text-sm font-bold text-slate-900"></p>
+          <p id="qaMeta" class="text-xs text-slate-500"></p>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Jumlah (Qty)</label>
+          <input type="number" id="qaQty" required min="1" value="1" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-bold" />
+        </div>
+        <div id="qaSaleFields" class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Harga Jual / pcs (Rp)</label>
+            <input type="number" id="qaPrice" min="0" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-bold text-indigo-700" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Channel</label>
+            <select id="qaChannel" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-slate-50">
+              <option value="Tokopedia">Tokopedia</option>
+              <option value="Shopee">Shopee</option>
+              <option value="Lazada">Lazada</option>
+              <option value="Offline">Offline / WA</option>
+            </select>
+          </div>
+        </div>
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" onclick="closeQuickActionModal()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-semibold">Batal</button>
+          <button type="submit" id="qaSubmitBtn" class="px-5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">Simpan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== JAVASCRIPT ==================== -->
+  <script>
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+    const STATE_KEY = '2ndpc_komputer_state_v2';
+    const GEMINI_KEY_STORAGE = '2ndpc_gemini_api_key';
+
+    const DEFAULT_STATE = {
+      settings: {
+        adminPct: 11,
+        adminMode: 'on_cost',
+        defaultPacking: 0,
+        defaultRmaPct: 0
+      },
+      stocks: [
+        {
+          id: 'stk-imp-1',
+          sku: 'IMP-20261109-HP240A',
+          source: 'IMPOR',
+          date: '2026-11-09',
+          supplier: 'Taobao (广州七彩电子)',
+          name: 'HP DPS-240AB-3B 240W (D12-240P2A / PCC002 / PS-4241-2HF)',
+          qty: 30,
+          netRmb: 70.09,
+          pureCost: 224070,
+          sellPrice: 550000,
+          minStock: 10
+        },
+        {
+          id: 'stk-imp-2',
+          sku: 'IMP-20261109-LNV14',
+          source: 'IMPOR',
+          date: '2026-11-09',
+          supplier: 'Taobao (广州七彩电子)',
+          name: 'Lenovo H3050 14-pin 240W (PS-4241-02 Liteon)',
+          qty: 20,
+          netRmb: 55.75,
+          pureCost: 178226,
+          sellPrice: 500000,
+          minStock: 10
+        },
+        {
+          id: 'stk-imp-3',
+          sku: 'IMP-20261109-HPCFH',
+          source: 'IMPOR',
+          date: '2026-11-09',
+          supplier: 'Taobao (广州七彩电子)',
+          name: 'HP CFH0240AWWA 240W (D12-240P1A / PC9055 / PCA021 / PS-4241-9HB)',
+          qty: 30,
+          netRmb: 70.09,
+          pureCost: 224070,
+          sellPrice: 400000,
+          minStock: 10
+        },
+        {
+          id: 'stk-imp-4',
+          sku: 'IMP-20261109-LNV10',
+          source: 'IMPOR',
+          date: '2026-11-09',
+          supplier: 'Taobao (广州七彩电子)',
+          name: 'Lenovo 10-pin 210W Huntkey (M410/M415/M437/M428/M425/M433)',
+          qty: 50,
+          netRmb: 63.72,
+          pureCost: 203706,
+          sellPrice: 500000,
+          minStock: 10
+        }
+      ],
+      sales: [],
+      expenses: [
+        { id: 'exp-init-1', date: '2026-11-09', category: 'Belanja Impor', source: 'IMPOR', sku: 'IMP-20261109', description: 'Belanja Taobao 130 unit PSU (tb260774227)', amount: 24500000 },
+        { id: 'exp-init-2', date: '2026-11-09', category: 'Ongkir/Cargo', source: 'IMPOR', sku: 'IMP-20261109', description: 'Biaya Cargo / Forwarder Batch Taobao', amount: 2163000 },
+        { id: 'exp-init-3', date: '2026-11-09', category: 'Ongkir/Cargo', source: 'IMPOR', sku: 'IMP-20261109', description: 'Biaya Tambahan Pengiriman Batch Taobao', amount: 531000 }
+      ]
+    };
+
+    function migrateRecord(rec, isExpense = false) {
+      const copy = { ...rec };
+      if (!copy.sku && copy.batch) copy.sku = copy.batch;
+      if (!copy.source) copy.source = isExpense ? 'UMUM' : 'IMPOR';
+      return copy;
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STATE_KEY);
+        if (!raw) return JSON.parse(JSON.stringify(DEFAULT_STATE));
+        const parsed = JSON.parse(raw);
+        return {
+          settings: { ...DEFAULT_STATE.settings, ...(parsed.settings || {}) },
+          stocks: Array.isArray(parsed.stocks) ? parsed.stocks.map(s => migrateRecord(s, false)) : JSON.parse(JSON.stringify(DEFAULT_STATE.stocks)),
+          sales: Array.isArray(parsed.sales) ? parsed.sales.map(s => migrateRecord(s, false)) : [],
+          expenses: Array.isArray(parsed.expenses) ? parsed.expenses.map(e => migrateRecord(e, true)) : JSON.parse(JSON.stringify(DEFAULT_STATE.expenses))
+        };
+      } catch {
+        return JSON.parse(JSON.stringify(DEFAULT_STATE));
+      }
+    }
+
+    let state = loadState();
+    let importDraftRows = [];
+    let skuChart = null;
+    let sourceChart = null;
+    let monthlyChart = null;
+    let isRemoteUpdating = false;
+    let cloudSaveFn = null;
+
+    function saveState() {
+      localStorage.setItem(STATE_KEY, JSON.stringify(state));
+      if (!isRemoteUpdating && typeof cloudSaveFn === 'function') {
+        cloudSaveFn(state);
+      }
+    }
+
+    function setCloudStatus(mode, text) {
+      const badge = document.getElementById('cloudSyncBadge');
+      const dot = document.getElementById('cloudSyncDot');
+      const label = document.getElementById('cloudSyncText');
+      if (!badge || !dot || !label) return;
+      label.textContent = text;
+      if (mode === 'online') {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold';
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+      } else if (mode === 'saving') {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-bold';
+        dot.className = 'w-2 h-2 rounded-full bg-indigo-500 animate-pulse';
+      } else if (mode === 'error') {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold';
+        dot.className = 'w-2 h-2 rounded-full bg-rose-500';
+      } else {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-700 text-xs font-bold';
+        dot.className = 'w-2 h-2 rounded-full bg-amber-500 animate-pulse';
+      }
+    }
+
+    window.applyCloudState = function(remoteData) {
+      if (!remoteData || !remoteData.stocks) return;
+      isRemoteUpdating = true;
+      state = {
+        settings: { ...DEFAULT_STATE.settings, ...(remoteData.settings || {}) },
+        stocks: Array.isArray(remoteData.stocks) ? remoteData.stocks.map(s => migrateRecord(s, false)) : [],
+        sales: Array.isArray(remoteData.sales) ? remoteData.sales.map(s => migrateRecord(s, false)) : [],
+        expenses: Array.isArray(remoteData.expenses) ? remoteData.expenses.map(e => migrateRecord(e, true)) : []
+      };
+      localStorage.setItem(STATE_KEY, JSON.stringify(state));
+      renderAll();
+      isRemoteUpdating = false;
+    };
+      }
+      saveState();
+      closeStockModal();
+      renderAll();
+      showToast('SKU berhasil diperbarui');
+    }
+
+    function deleteStock(id) {
+      state.stocks = state.stocks.filter(x => x.id !== id);
+      saveState();
+      renderAll();
+      showToast('SKU dihapus', 'info');
+    }
+
+    // ==================== QUICK RESTOCK / SALE ====================
+    function openQuickAction(stockId, mode) {
+      const s = state.stocks.find(x => x.id === stockId);
+      if (!s) return;
+      document.getElementById('qaStockId').value = stockId;
+      document.getElementById('qaMode').value = mode;
+      document.getElementById('qaName').textContent = s.name;
+      document.getElementById('qaMeta').textContent = `[${s.source}] ${s.sku} • Sisa ${s.qty} unit`;
+      document.getElementById('qaQty').value = 1;
+      document.getElementById('qaTitle').textContent = mode === 'sale' ? 'Catat Penjualan Cepat' : 'Restock Cepat (+ Qty)';
+      const sf = document.getElementById('qaSaleFields');
+      const btn = document.getElementById('qaSubmitBtn');
+      if (mode === 'sale') {
+        sf.classList.remove('hidden');
+        document.getElementById('qaPrice').value = s.sellPrice;
+        btn.className = 'px-5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold';
+        btn.textContent = 'Catat Terjual';
+      } else {
+        sf.classList.add('hidden');
+        btn.className = 'px-5 py-2 rounded-xl bg-sky-600 text-white text-xs font-bold';
+        btn.textContent = 'Tambah Stok';
+      }
+      document.getElementById('quickActionModal').classList.remove('hidden');
+    }
+    function closeQuickActionModal() { document.getElementById('quickActionModal').classList.add('hidden'); }
+
+    function submitQuickAction(e) {
+      e.preventDefault();
+      const id = document.getElementById('qaStockId').value;
+      const mode = document.getElementById('qaMode').value;
+      const qty = Math.max(1, Number(document.getElementById('qaQty').value) || 1);
+      const s = state.stocks.find(x => x.id === id);
+      if (!s) return;
+
+      if (mode === 'sale') {
+        if (qty > s.qty) { showToast(`Stok tidak cukup (sisa ${s.qty})`, 'error'); return; }
+        const price = Number(document.getElementById('qaPrice').value) || s.sellPrice;
+        const channel = document.getElementById('qaChannel').value;
+        s.qty -= qty;
+        const revenue = qty * price;
+        const cogs = qty * s.pureCost;
+        const adminFee = calcAdminForSale(cogs, revenue, state.settings.adminPct, state.settings.adminMode);
+        const packing = Number(state.settings.defaultPacking) || 0;
+        const rma = Math.round(revenue * ((Number(state.settings.defaultRmaPct) || 0) / 100));
+        const netProfit = revenue - cogs - adminFee - packing - rma;
+        state.sales.unshift({
+          id: `sl-${Date.now()}`, date: todayISO(), stockId: s.id, sku: s.sku, source: s.source,
+          productName: s.name, channel, qty, sellPrice: price, revenue, cogs, adminFee, packing, rma, note: '', netProfit
+        });
+        showToast(`Terjual ${qty} unit & masuk ke Laporan Penjualan!`);
+      } else {
+        s.qty += qty;
+        showToast(`Stok ${s.sku} bertambah +${qty} unit`);
+      }
+      saveState();
+      closeQuickActionModal();
+      renderAll();
+    }
+
+    // ==================== IMPORT PDF FAKTUR (IMPOR) ====================
+    function updateImpPrefix() {
+      const d = (document.getElementById('impBatchDate').value || todayISO()).replace(/-/g, '');
+      document.getElementById('impPrefixCode').value = `IMP-${d}`;
+    }
+
+    function openImportPdfModal() {
+      document.getElementById('impBatchDate').value = todayISO();
+      updateImpPrefix();
+      document.getElementById('impTotalSpend').value = '';
+      document.getElementById('impTotalCargo').value = 0;
+      document.getElementById('pdfStatusText').classList.add('hidden');
+      const prefix = document.getElementById('impPrefixCode').value;
+      importDraftRows = [{ sku: `${prefix}-01`, name: '', qty: 1, netRmb: 0, sellPrice: 0, minStock: 10, pureCost: 0 }];
+      renderImportRows();
+      document.getElementById('importPdfModal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+    function closeImportPdfModal() { document.getElementById('importPdfModal').classList.add('hidden'); }
+
+    function addImportRow() {
+      const prefix = document.getElementById('impPrefixCode').value.trim() || `IMP-${todayISO().replace(/-/g, '')}`;
+      const num = String(importDraftRows.length + 1).padStart(2, '0');
+      importDraftRows.push({ sku: `${prefix}-${num}`, name: '', qty: 1, netRmb: 0, sellPrice: 0, minStock: 10, pureCost: 0 });
+      renderImportRows();
+    }
+
+    function removeImportRow(i) {
+      importDraftRows.splice(i, 1);
+      renderImportRows();
+    }
+
+    function recalcImportPreview() {
+      const spend = Number(document.getElementById('impTotalSpend').value) || 0;
+      const cargo = Number(document.getElementById('impTotalCargo').value) || 0;
+      const totalRp = spend + cargo;
+      const mode = document.getElementById('impAllocMode').value;
+
+      const totalQty = importDraftRows.reduce((a, r) => a + (Number(r.qty) || 0), 0);
+      const totalRmb = importDraftRows.reduce((a, r) => a + (Number(r.qty) || 0) * (Number(r.netRmb) || 0), 0);
+
+      importDraftRows.forEach(r => {
+        const q = Number(r.qty) || 0;
+        if (q <= 0 || totalRp <= 0) { r.pureCost = 0; return; }
+        if (mode === 'equal' || totalRmb <= 0) {
+          r.pureCost = Math.round(totalRp / Math.max(1, totalQty));
+        } else {
+          const share = (q * (Number(r.netRmb) || 0)) / totalRmb;
+          r.pureCost = Math.round((totalRp * share) / q);
+        }
+      });
+
+      importDraftRows.forEach((r, i) => {
+        const el = document.getElementById(`imp-cost-${i}`);
+        if (el) el.textContent = formatRp(r.pureCost);
+      });
+    }
+
+    function renderImportRows() {
+      const tbody = document.getElementById('importRowsBody');
+      tbody.innerHTML = importDraftRows.map((r, i) => `
+        <tr>
+          <td class="px-2 py-1.5"><input type="text" value="${esc(r.sku)}" onchange="importDraftRows[${i}].sku=this.value" class="w-full px-2 py-1 border border-slate-200 rounded-lg font-bold text-indigo-700" /></td>
+          <td class="px-2 py-1.5"><input type="text" value="${esc(r.name)}" onchange="importDraftRows[${i}].name=this.value" placeholder="Nama produk" class="w-full px-2 py-1 border border-slate-200 rounded-lg" /></td>
+          <td class="px-2 py-1.5"><input type="number" min="1" value="${r.qty}" oninput="importDraftRows[${i}].qty=Number(this.value)||0;recalcImportPreview()" class="w-full px-2 py-1 border border-slate-200 rounded-lg text-center" /></td>
+          <td class="px-2 py-1.5"><input type="number" step="0.01" min="0" value="${r.netRmb}" oninput="importDraftRows[${i}].netRmb=Number(this.value)||0;recalcImportPreview()" class="w-full px-2 py-1 border border-slate-200 rounded-lg text-right" /></td>
+          <td class="px-2 py-1.5"><input type="number" min="0" value="${r.sellPrice}" oninput="importDraftRows[${i}].sellPrice=Number(this.value)||0" class="w-full px-2 py-1 border border-slate-200 rounded-lg text-right" /></td>
+          <td class="px-2 py-1.5"><input type="number" min="0" value="${r.minStock}" oninput="importDraftRows[${i}].minStock=Number(this.value)||0" class="w-full px-2 py-1 border border-slate-200 rounded-lg text-center" /></td>
+          <td id="imp-cost-${i}" class="px-2 py-1.5 text-right font-bold text-amber-700 bg-amber-50/40 whitespace-nowrap">${formatRp(r.pureCost)}</td>
+          <td class="px-2 py-1.5 text-center"><button type="button" onclick="removeImportRow(${i})" class="text-rose-500 hover:text-rose-700 font-bold">&times;</button></td>
+        </tr>
+      `).join('');
+      recalcImportPreview();
+    }
+
+    async function handlePdfUpload(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const status = document.getElementById('pdfStatusText');
+      status.classList.remove('hidden');
+      status.textContent = 'Membaca teks PDF menggunakan PDF.js...';
+      try {
+        const buffer = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
+        let fullText = '';
+        for (let i = 1; i <= pdf.numPages; i++) {
+          const page = await pdf.getPage(i);
+          const content = await page.getTextContent();
+          fullText += content.items.map(it => it.str).join(' ') + '\n';
+        }
+        status.textContent = 'Teks PDF terbaca! Mencoba ekstraksi SKU via Gemini AI...';
+        const parsed = await parseInvoiceWithGemini(fullText);
+        if (parsed && Array.isArray(parsed) && parsed.length > 0) {
+          const prefix = document.getElementById('impPrefixCode').value.trim() || `IMP-${todayISO().replace(/-/g, '')}`;
+          importDraftRows = parsed.map((p, i) => ({
+            sku: `${prefix}-${String(i + 1).padStart(2, '0')}`,
+            name: p.name || 'Produk Impor',
+            qty: Number(p.qty) || 1,
+            netRmb: Number(p.netRmb) || 0,
+            sellPrice: 0,
+            minStock: 10,
+            pureCost: 0
+          }));
+          renderImportRows();
+          status.textContent = `Berhasil mengekstrak ${importDraftRows.length} SKU dari PDF. Silakan isi Total Bayar Rupiah & Harga Jual.`;
+        } else {
+          status.textContent = 'PDF terbaca, namun gagal auto-parse AI. Silakan isi item secara manual di tabel bawah.';
+        }
+      } catch {
+        status.textContent = 'Gagal membaca PDF. Anda tetap dapat menginput SKU manual di tabel bawah.';
+      }
+      e.target.value = '';
+    }
+
+    async function parseInvoiceWithGemini(pdfText) {
+      const apiKey = localStorage.getItem(GEMINI_KEY_STORAGE) || '';
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+      try {
+        const payload = {
+          contents: [{ parts: [{ text: `Ekstrak daftar produk dari teks faktur Taobao/supplier berikut ke dalam JSON array dengan properti: name (string), qty (number), netRmb (number harga bersih satuan dalam RMB/¥).\n\n${pdfText.slice(0, 12000)}` }] }],
+          generationConfig: {
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: 'ARRAY',
+              items: {
+                type: 'OBJECT',
+                properties: {
+                  name: { type: 'STRING' },
+                  qty: { type: 'NUMBER' },
+                  netRmb: { type: 'NUMBER' }
+                }
+              }
+            }
+          }
+        };
+        const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+        if (!res.ok) return null;
+        const data = await res.json();
+        const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        return txt ? JSON.parse(txt) : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function saveImportedBatch() {
+      const prefix = document.getElementById('impPrefixCode').value.trim();
+      const date = document.getElementById('impBatchDate').value || todayISO();
+      const spend = Number(document.getElementById('impTotalSpend').value) || 0;
+      const cargo = Number(document.getElementById('impTotalCargo').value) || 0;
+      const validRows = importDraftRows.filter(r => r.name.trim() && r.qty > 0);
+      if (validRows.length === 0) {
+        showToast('Minimal 1 baris SKU wajib diisi', 'error');
+        return;
+      }
+      validRows.forEach((r, idx) => {
+        state.stocks.unshift({
+          id: `stk-imp-${Date.now()}-${idx}`,
+          sku: (r.sku || `${prefix}-${String(idx + 1).padStart(2, '0')}`).trim(),
+          source: 'IMPOR',
+          date,
+          supplier: 'Impor (PDF Faktur)',
+          name: r.name.trim(),
+          qty: Number(r.qty) || 1,
+          netRmb: Number(r.netRmb) || 0,
+          pureCost: Number(r.pureCost) || 0,
+          sellPrice: Number(r.sellPrice) || 0,
+          minStock: Number(r.minStock) || 10
+        });
+      });
+
+      if (document.getElementById('impRecordExpense').checked) {
+        if (spend > 0) {
+          state.expenses.unshift({ id: `exp-imp-${Date.now()}-1`, date, category: 'Belanja Impor', source: 'IMPOR', description: `Belanja Impor ${prefix}`, sku: prefix, amount: spend });
+        }
+        if (cargo > 0) {
+          state.expenses.unshift({ id: `exp-imp-${Date.now()}-2`, date, category: 'Ongkir/Cargo', source: 'IMPOR', description: `Biaya Cargo & Tambahan ${prefix}`, sku: prefix, amount: cargo });
+        }
+      }
+
+      saveState();
+      closeImportPdfModal();
+      renderAll();
+      showToast(`${validRows.length} SKU Impor berhasil disimpan!`);
+    }
+
+    // ==================== PENJUALAN (PENGHASILAN) ====================
+    function populateSaleSelect() {
+      const sel = document.getElementById('saleStockSelect');
+      // Sort FIFO by date ascending (oldest first)
+      const fifoList = [...state.stocks].sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+      const opts = fifoList.map(s =>
+        `<option value="${s.id}">[${s.source}] ${esc(s.sku)} — ${esc(s.name)} | Sisa: ${s.qty} | Modal: ${formatRp(s.pureCost)}</option>`
+      );
+      sel.innerHTML = opts.length ? opts.join('') : '<option value="">Belum ada SKU stok</option>';
+      if (document.getElementById('saleDate') && !document.getElementById('saleDate').value) {
+        document.getElementById('saleDate').value = todayISO();
+      }
+      onSaleStockChange();
+    }
+
+    function onSaleStockChange() {
+      const id = document.getElementById('saleStockSelect').value;
+      const s = state.stocks.find(x => x.id === id);
+      if (s) {
+        document.getElementById('salePrice').value = s.sellPrice;
+        document.getElementById('salePacking').value = state.settings.defaultPacking || 0;
+        document.getElementById('saleRmaPct').value = state.settings.defaultRmaPct || 0;
+      }
+    }
+
+    function submitSaleForm(e) {
+      e.preventDefault();
+      const stockId = document.getElementById('saleStockSelect').value;
+      const s = state.stocks.find(x => x.id === stockId);
+      if (!s) { showToast('Pilih SKU terlebih dahulu', 'error'); return; }
+      const qty = Math.max(1, Number(document.getElementById('saleQty').value) || 1);
+      if (qty > s.qty) { showToast(`Stok tidak cukup (sisa ${s.qty})`, 'error'); return; }
+
+      const date = document.getElementById('saleDate').value || todayISO();
+      const channel = document.getElementById('saleChannel').value;
+      const price = Number(document.getElementById('salePrice').value) || 0;
+      const packing = Number(document.getElementById('salePacking').value) || 0;
+      const rmaPct = Number(document.getElementById('saleRmaPct').value) || 0;
+      const note = document.getElementById('saleNote').value.trim();
+
+      const revenue = qty * price;
+      const cogs = qty * s.pureCost;
+      const adminFee = calcAdminForSale(cogs, revenue, state.settings.adminPct, state.settings.adminMode);
+      const rma = Math.round(revenue * (rmaPct / 100));
+      const netProfit = revenue - cogs - adminFee - packing - rma;
+
+      s.qty -= qty;
+      state.sales.unshift({
+        id: `sl-${Date.now()}`, date, stockId: s.id, sku: s.sku, source: s.source,
+        productName: s.name, channel, qty, sellPrice: price, revenue, cogs, adminFee, packing, rma, note, netProfit
+      });
+      document.getElementById('saleNote').value = '';
+      saveState();
+      renderAll();
+      showToast('Penjualan berhasil dicatat!');
+    }
+
+    function deleteSale(id) {
+      state.sales = state.sales.filter(x => x.id !== id);
+      saveState();
+      renderAll();
+      showToast('Data penjualan dihapus', 'info');
+    }
+
+    function getFilteredSales() {
+      const q = (document.getElementById('salesSearch').value || '').toLowerCase();
+      const src = document.getElementById('salesSourceFilter').value;
+      const m = document.getElementById('salesMonthFilter').value;
+      const ch = document.getElementById('salesChannelFilter').value;
+      return state.sales.filter(s =>
+        (src === 'all' || s.source === src) &&
+        (m === 'all' || (s.date || '').startsWith(m)) &&
+        (ch === 'all' || s.channel === ch) &&
+        ((s.productName || '').toLowerCase().includes(q) || (s.sku || '').toLowerCase().includes(q) || (s.note || '').toLowerCase().includes(q))
+      );
+    }
+
+    function renderSalesTable() {
+      const list = getFilteredSales();
+      const tbody = document.getElementById('salesTableBody');
+      if (list.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="10" class="px-4 py-8 text-center text-slate-400 text-xs">Belum ada data penjualan.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = list.map(s => `
+        <tr class="hover:bg-slate-50/80 transition">
+          <td class="px-4 py-3 text-xs text-slate-500 whitespace-nowrap">${esc(s.date)}</td>
+          <td class="px-4 py-3">
+            <span class="text-[10px] font-extrabold text-indigo-700">${esc(s.sku)}</span>
+            <p class="font-semibold text-slate-900 text-xs">${esc(s.productName)}</p>
+            ${s.note ? `<p class="text-[10px] text-slate-400">${esc(s.note)}</p>` : ''}
+          </td>
+          <td class="px-3 py-3 text-center whitespace-nowrap">${sourceBadge(s.source)}</td>
+          <td class="px-3 py-3 text-center"><span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold">${esc(s.channel)}</span></td>
+          <td class="px-3 py-3 text-center font-bold">${s.qty}</td>
+          <td class="px-4 py-3 text-right font-bold text-indigo-700 whitespace-nowrap">${formatRp(s.revenue)}</td>
+          <td class="px-4 py-3 text-right text-xs text-slate-600 whitespace-nowrap">${formatRp(s.cogs)}</td>
+          <td class="px-4 py-3 text-right text-[11px] text-slate-500 whitespace-nowrap">Adm: ${formatRp(s.adminFee)}<br>Pck: ${formatRp(s.packing)} | RMA: ${formatRp(s.rma)}</td>
+          <td class="px-4 py-3 text-right font-extrabold ${s.netProfit >= 0 ? 'text-emerald-600' : 'text-rose-600'} whitespace-nowrap">${formatRp(s.netProfit)}</td>
+          <td class="px-3 py-3 text-center"><button onclick="deleteSale('${s.id}')" class="p-1.5 rounded-lg hover:bg-rose-100 text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button></td>
+        </tr>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    function exportSalesPDF() {
+      const list = getFilteredSales();
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF('landscape');
+      const periode = document.getElementById('salesMonthFilter').value === 'all' ? 'Semua Bulan' : document.getElementById('salesMonthFilter').value;
+      doc.setFontSize(14);
+      doc.text('2NDPC KOMPUTER — LAPORAN PENGHASILAN / PENJUALAN', 14, 15);
+      doc.setFontSize(9);
+      doc.text(`Periode: ${periode} | Dicetak: ${new Date().toLocaleString('id-ID')}`, 14, 21);
+
+      const rows = list.map(s => [
+        s.date, s.sku, s.source, s.productName, s.channel, s.qty,
+        formatRp(s.revenue), formatRp(s.cogs), formatRp(s.adminFee), formatRp((s.packing || 0) + (s.rma || 0)), formatRp(s.netProfit)
+      ]);
+      rows.push(['TOTAL', '', '', '', '', list.reduce((a, s) => a + s.qty, 0), formatRp(list.reduce((a, s) => a + s.revenue, 0)), '', '', '', formatRp(list.reduce((a, s) => a + s.netProfit, 0))]);
+
+      doc.autoTable({
+        startY: 26,
+        head: [['Tanggal', 'SKU', 'Sumber', 'Produk', 'Channel', 'Qty', 'Omzet', 'HPP', 'Admin', 'Pack+RMA', 'Laba Bersih']],
+        body: rows,
+        styles: { fontSize: 7 },
+        headStyles: { fillColor: [79, 70, 229] }
+      });
+      doc.save(`2NDPC_Laporan_Penjualan_${periode}.pdf`);
+      showToast('PDF Penjualan berhasil diunduh');
+    }
+
+    function exportSalesExcel() {
+      const list = getFilteredSales();
+      const data = list.map(s => ({
+        Tanggal: s.date, SKU: s.sku, Sumber: s.source, Produk: s.productName, Channel: s.channel,
+        Qty: s.qty, HargaJual: s.sellPrice, Omzet: s.revenue, HPP: s.cogs,
+        Admin: s.adminFee, Packing: s.packing, RMA: s.rma, LabaBersih: s.netProfit, Catatan: s.note || ''
+      }));
+      const ws = XLSX.utils.json_to_sheet(data);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Penjualan');
+      XLSX.writeFile(wb, `2NDPC_Penjualan_${todayISO()}.xlsx`);
+      showToast('Excel Penjualan diunduh');
+    }
+
+    function downloadSalesTemplate() {
+      const ws = XLSX.utils.json_to_sheet([{ Tanggal: todayISO(), SKU: 'IMP-20261109-HP3B', Sumber: 'IMPOR', Produk: 'HP DPS-240AB-3B 240W', Channel: 'Tokopedia', Qty: 1, HargaJual: 550000, HPP: 224070, Packing: 0, RMA: 0, Catatan: '' }]);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Template_Penjualan');
+      XLSX.writeFile(wb, 'Template_Import_Penjualan_2NDPC.xlsx');
+    }
+
+    function importSalesExcel(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const wb = XLSX.read(ev.target.result, { type: 'array' });
+          const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
+          rows.forEach((r, i) => {
+            const qty = Number(r.Qty) || 1;
+            const price = Number(r.HargaJual) || 0;
+            const revenue = Number(r.Omzet) || qty * price;
+            const cogs = Number(r.HPP) || 0;
+            const packing = Number(r.Packing) || 0;
+            const rma = Number(r.RMA) || 0;
+            const adminFee = r.Admin !== undefined ? Number(r.Admin) : calcAdminForSale(cogs, revenue, state.settings.adminPct, state.settings.adminMode);
+            state.sales.unshift({
+              id: `sl-imp-${Date.now()}-${i}`,
+              date: String(r.Tanggal || todayISO()).slice(0, 10),
+              sku: r.SKU || r.Batch || '-',
+              source: r.Sumber || 'IMPOR',
+              productName: r.Produk || 'Produk Import',
+              channel: r.Channel || 'Offline',
+              qty, sellPrice: price, revenue, cogs, adminFee, packing, rma, note: r.Catatan || '',
+              netProfit: revenue - cogs - adminFee - packing - rma
+            });
+          });
+          saveState();
+          renderAll();
+          showToast(`${rows.length} baris penjualan diimpor!`);
+        } catch {
+          showToast('Format Excel tidak valid', 'error');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+      e.target.value = '';
+    }
+
+    // ==================== PENGELUARAN ====================
+    function submitExpenseForm(e) {
+      e.preventDefault();
+      const editId = document.getElementById('expEditId').value;
+      const obj = {
+        id: editId || `exp-${Date.now()}`,
+        date: document.getElementById('expDate').value || todayISO(),
+        category: document.getElementById('expCategory').value,
+        source: document.getElementById('expSource').value,
+        sku: document.getElementById('expSku').value.trim(),
+        amount: Number(document.getElementById('expAmount').value) || 0,
+        description: document.getElementById('expDesc').value.trim()
+      };
+      if (editId) {
+        const idx = state.expenses.findIndex(x => x.id === editId);
+        if (idx >= 0) state.expenses[idx] = obj;
+      } else {
+        state.expenses.unshift(obj);
+      }
+      saveState();
+      resetExpenseForm();
+      renderAll();
+      showToast('Pengeluaran disimpan');
+    }
+
+    function editExpense(id) {
+      const ex = state.expenses.find(x => x.id === id);
+      if (!ex) return;
+      document.getElementById('expenseFormTitle').textContent = 'Edit Pengeluaran';
+      document.getElementById('expEditId').value = ex.id;
+      document.getElementById('expDate').value = ex.date;
+      document.getElementById('expCategory').value = ex.category;
+      document.getElementById('expSource').value = ex.source || 'IMPOR';
+      document.getElementById('expSku').value = ex.sku || '';
+      document.getElementById('expAmount').value = ex.amount;
+      document.getElementById('expDesc').value = ex.description;
+      document.getElementById('expCancelEditBtn').classList.remove('hidden');
+    }
+
+    function resetExpenseForm() {
+      document.getElementById('expenseFormTitle').textContent = 'Tambah Pengeluaran';
+      document.getElementById('expEditId').value = '';
+      document.getElementById('expDate').value = todayISO();
+      document.getElementById('expSku').value = '';
+      document.getElementById('expAmount').value = '';
+      document.getElementById('expDesc').value = '';
+      document.getElementById('expCancelEditBtn').classList.add('hidden');
+    }
+
+    function deleteExpense(id) {
+      state.expenses = state.expenses.filter(x => x.id !== id);
+      saveState();
+      renderAll();
+      showToast('Pengeluaran dihapus', 'info');
+    }
+
+    function getFilteredExpenses() {
+      const src = document.getElementById('expSourceFilter').value;
+      const m = document.getElementById('expMonthFilter').value;
+      const c = document.getElementById('expCatFilter').value;
+      return state.expenses.filter(e =>
+        (src === 'all' || e.source === src) &&
+        (m === 'all' || (e.date || '').startsWith(m)) &&
+        (c === 'all' || e.category === c)
+      );
+    }
+
+    function renderExpensesTable() {
+      const list = getFilteredExpenses();
+      const cats = ['Belanja Impor', 'Belanja Lokal', 'Ongkir/Cargo', 'Packing', 'RMA/Garansi', 'Operasional'];
+      document.getElementById('expenseCategorySummary').innerHTML = cats.map(c => {
+        const sum = list.filter(e => e.category === c).reduce((a, x) => a + x.amount, 0);
+        return `
+          <div class="card p-3">
+            <p class="text-[10px] font-bold text-slate-500 uppercase truncate">${c}</p>
+            <p class="text-sm font-extrabold text-slate-900 mt-1">${formatRp(sum)}</p>
+          </div>
+        `;
+      }).join('');
+
+      const tbody = document.getElementById('expensesTableBody');
+      if (list.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="px-4 py-8 text-center text-slate-400 text-xs">Belum ada catatan pengeluaran.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = list.map(e => `
+        <tr class="hover:bg-slate-50/80 transition">
+          <td class="px-4 py-3 text-xs text-slate-500 whitespace-nowrap">${esc(e.date)}</td>
+          <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 text-[10px] font-bold">${esc(e.category)}</span></td>
+          <td class="px-3 py-3 text-center whitespace-nowrap">${sourceBadge(e.source)}</td>
+          <td class="px-4 py-3 font-medium text-slate-800 text-xs">${esc(e.description)}</td>
+          <td class="px-4 py-3 text-xs font-semibold text-indigo-600">${esc(e.sku || '-')}</td>
+          <td class="px-4 py-3 text-right font-bold text-rose-600 whitespace-nowrap">${formatRp(e.amount)}</td>
+          <td class="px-4 py-3 text-center">
+            <div class="flex items-center justify-center gap-1">
+              <button onclick="editExpense('${e.id}')" class="p-1.5 rounded-lg hover:bg-slate-200 text-slate-600"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+              <button onclick="deleteExpense('${e.id}')" class="p-1.5 rounded-lg hover:bg-rose-100 text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    function exportExpensesExcel() {
+      const list = getFilteredExpenses();
+      const data = list.map(e => ({ Tanggal: e.date, Kategori: e.category, Sumber: e.source, Keterangan: e.description, SKU: e.sku || '', Nominal: e.amount }));
+      const ws = XLSX.utils.json_to_sheet(data);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Pengeluaran');
+      XLSX.writeFile(wb, `2NDPC_Pengeluaran_${todayISO()}.xlsx`);
+      showToast('Excel Pengeluaran diunduh');
+    }
+
+    function downloadExpensesTemplate() {
+      const ws = XLSX.utils.json_to_sheet([{ Tanggal: todayISO(), Kategori: 'Belanja Lokal', Sumber: 'LOKAL', Keterangan: 'Kulakan PSU lokal', SKU: 'LOK-20261223-01', Nominal: 500000 }]);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Template_Pengeluaran');
+      XLSX.writeFile(wb, 'Template_Import_Pengeluaran_2NDPC.xlsx');
+    }
+
+    function importExpensesExcel(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const wb = XLSX.read(ev.target.result, { type: 'array' });
+          const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
+          rows.forEach((r, i) => {
+            state.expenses.unshift({
+              id: `exp-imp-${Date.now()}-${i}`,
+              date: String(r.Tanggal || todayISO()).slice(0, 10),
+              category: r.Kategori || 'Operasional',
+              source: r.Sumber || 'UMUM',
+              description: r.Keterangan || r.Deskripsi || 'Pengeluaran Import',
+              sku: r.SKU || r.Batch || '',
+              amount: Number(r.Nominal) || 0
+            });
+          });
+          saveState();
+          renderAll();
+          showToast(`${rows.length} baris pengeluaran diimpor!`);
+        } catch {
+          showToast('Format Excel tidak valid', 'error');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+      e.target.value = '';
+    }
+
+    // ==================== BACKUP & RESTORE JSON ====================
+    function backupJSON() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `2NDPC_Backup_SKU_${todayISO()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Backup JSON berhasil diunduh');
+    }
+
+    function restoreJSON(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (!parsed.stocks || !parsed.expenses) throw new Error('Invalid JSON');
+          state = {
+            settings: { ...DEFAULT_STATE.settings, ...(parsed.settings || {}) },
+            stocks: parsed.stocks.map(s => migrateRecord(s, false)),
+            sales: (parsed.sales || []).map(s => migrateRecord(s, false)),
+            expenses: parsed.expenses.map(ex => migrateRecord(ex, true))
+          };
+          saveState();
+          renderAll();
+          showToast('Data berhasil dipulihkan & dimigrasikan ke SKU!');
+        } catch {
+          showToast('File backup JSON tidak valid', 'error');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    }
+
+    // ==================== GEMINI AI ASSISTANT ====================
+    function saveGeminiKey() {
+      localStorage.setItem(GEMINI_KEY_STORAGE, document.getElementById('geminiApiKeyInput').value.trim());
+      showToast('API Key disimpan di browser');
+    }
+
+    function buildBusinessContext() {
+      const totRev = state.sales.reduce((a, s) => a + s.revenue, 0);
+      const totNet = state.sales.reduce((a, s) => a + s.netProfit, 0);
+      const totExp = state.expenses.reduce((a, e) => a + e.amount, 0);
+      const stockLines = state.stocks.map(s => `- [${s.source}] ${s.sku} | ${s.name} | Qty: ${s.qty} (Min: ${s.minStock}) | Modal Murni: ${formatRp(s.pureCost)} | Modal Final: ${formatRp(calcModalFinalUnit(s.pureCost, s.sellPrice))} | Jual: ${formatRp(s.sellPrice)}`).join('\n');
+      const lowLines = state.stocks.filter(s => s.qty <= s.minStock).map(s => `[${s.source}] ${s.sku} - ${s.name} (sisa ${s.qty}, min ${s.minStock})`).join(', ') || 'Tidak ada';
+      return `Konteks Data Real-time 2NDPC KOMPUTER:
+Admin Default: ${state.settings.adminPct}% (${state.settings.adminMode === 'on_sell' ? 'dipotong dari harga jual' : 'ditambahkan dari modal'})
+DAFTAR SKU (IMPOR & LOKAL):
+${stockLines}
+ALERT SKU MENIPIS: ${lowLines}
+TOTAL PENJUALAN: ${state.sales.length} transaksi | Omzet: ${formatRp(totRev)} | Laba Bersih Transaksi: ${formatRp(totNet)}
+TOTAL PENGELUARAN: ${state.expenses.length} catatan | Total: ${formatRp(totExp)}`;
+    }
+
+    function renderWelcomeChat() {
+      document.getElementById('chatMessages').innerHTML = `
+        <div class="flex items-start gap-2.5 max-w-2xl">
+          <div class="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+            <i data-lucide="sparkles" class="w-4 h-4"></i>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-2xl rounded-tl-sm px-4 py-3 text-sm text-slate-700 shadow-sm chat-prose">
+            <p>Halo! Saya asisten AI <strong>2NDPC KOMPUTER</strong>. Semua data <strong>SKU (IMPOR &amp; LOKAL)</strong>, alert stok menipis, penjualan, dan pengeluaran sudah terhubung otomatis.</p>
+            <p class="text-xs text-slate-500 mb-0">Pilih tombol prompt cepat di atas atau ketik pertanyaan Anda.</p>
+          </div>
+        </div>
+      `;
+      lucide.createIcons();
+    }
+
+    function clearChat() { renderWelcomeChat(); }
+    function sendQuickPrompt(text) {
+      document.getElementById('chatInput').value = text;
+      handleChatSubmit(new Event('submit'));
+    }
+
+    function simpleMd(text) {
+      return esc(text)
+        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+        .replace(/`(.*?)`/g, '<code>$1</code>')
+        .replace(/^- (.*)$/gm, '<li>$1</li>')
+        .replace(/\n/g, '<br>');
+    }
+
+    async function handleChatSubmit(e) {
+      e.preventDefault();
+      const input = document.getElementById('chatInput');
+      const prompt = input.value.trim();
+      if (!prompt) return;
+      input.value = '';
+
+      const box = document.getElementById('chatMessages');
+      const btn = document.getElementById('chatSendBtn');
+      btn.disabled = true;
+
+      box.innerHTML += `<div class="flex justify-end"><div class="bg-indigo-600 text-white rounded-2xl rounded-tr-sm px-4 py-2.5 text-sm max-w-xl">${esc(prompt)}</div></div>`;
+      const lid = `ld-${Date.now()}`;
+      box.innerHTML += `<div id="${lid}" class="flex items-start gap-2.5"><div class="bg-white border border-slate-200 rounded-2xl px-4 py-2.5 text-xs text-slate-500">Menganalisis data SKU &amp; keuangan...</div></div>`;
+      box.scrollTop = box.scrollHeight;
+
+      try {
+        const apiKey = localStorage.getItem(GEMINI_KEY_STORAGE) || '';
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+        const payload = {
+          contents: [{ parts: [{ text: prompt }] }],
+          systemInstruction: { parts: [{ text: `Anda adalah asisten bisnis & analis keuangan ahli untuk toko hardware komputer 2NDPC KOMPUTER. Jawab ringkas, jelas, praktis dalam Bahasa Indonesia berdasarkan data berikut:\n\n${buildBusinessContext()}` }] }
+        };
+        const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text || 'Maaf, tidak ada respon dari Gemini.';
+        document.getElementById(lid).innerHTML = `
+          <div class="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0"><i data-lucide="sparkles" class="w-4 h-4"></i></div>
+          <div class="bg-white border border-slate-200 rounded-2xl rounded-tl-sm px-4 py-3 text-sm text-slate-700 shadow-sm chat-prose max-w-2xl">${simpleMd(reply)}</div>
+        `;
+      } catch {
+        document.getElementById(lid).innerHTML = `
+          <div class="bg-rose-50 border border-rose-200 text-rose-700 rounded-2xl px-4 py-3 text-xs">
+            Gagal terhubung ke Gemini API. Jika dibuka offline/lokal, masukkan API Key pribadi Anda di kolom kanan atas tab ini.
+          </div>
+        `;
+      } finally {
+        btn.disabled = false;
+        box.scrollTop = box.scrollHeight;
+        lucide.createIcons();
+      }
+    }
+
+    // ==================== INIT ====================
+    document.getElementById('expDate').value = todayISO();
+    document.getElementById('saleDate').value = todayISO();
+    document.getElementById('geminiApiKeyInput').value = localStorage.getItem(GEMINI_KEY_STORAGE) || '';
+    renderWelcomeChat();
+    renderAll();
+  </script>
+
+  <!-- ==================== FIREBASE REAL-TIME SYNC ==================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBUn3sqO5aOVLhlntPvpDtSbp5gOfgO_4I",
+      authDomain: "secondpc-komputer.firebaseapp.com",
+      databaseURL: "https://secondpc-komputer-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "secondpc-komputer",
+      storageBucket: "secondpc-komputer.firebasestorage.app",
+      messagingSenderId: "733607439979",
+      appId: "1:733607439979:web:012a7546455dd811770b2e",
+      measurementId: "G-TNGE22E6M8"
+    };
+
+    try {
+      const app = initializeApp(firebaseConfig);
+      const db = getFirestore(app);
+      const stateRef = doc(db, "secondpc_app", "main_state");
+
+      cloudSaveFn = async (newState) => {
+        try {
+          setCloudStatus("saving", "Menyimpan...");
+          await setDoc(stateRef, {
+            ...newState,
+            updatedAt: new Date().toISOString()
+          });
+          setCloudStatus("online", "Cloud Aktif");
+        } catch (err) {
+          console.error("Firebase save error:", err);
+          setCloudStatus("error", "Gagal Simpan Cloud");
+        }
+      };
+
+      // Inisialisasi awal: jika Cloud masih kosong, upload data lokal saat ini
+      const initialSnap = await getDoc(stateRef);
+      if (!initialSnap.exists()) {
+        await setDoc(stateRef, {
+          ...state,
+          updatedAt: new Date().toISOString()
+        });
+      }
+
+      // Listener real-time lintas perangkat (HP & Laptop)
+      onSnapshot(
+        stateRef,
+        (snap) => {
+          if (snap.exists() && !snap.metadata.hasPendingWrites) {
+            window.applyCloudState(snap.data());
+          }
+          setCloudStatus("online", "Cloud Aktif");
+        },
+        (err) => {
+          console.error("Firebase snapshot error:", err);
+          setCloudStatus("error", "Offline / Cek Rules");
+        }
+      );
+    } catch (err) {
+      console.error("Firebase init error:", err);
+      setCloudStatus("error", "Cloud Nonaktif");
+    }
+  </script>
+</body>
+</html>
