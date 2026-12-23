@@ -1069,6 +1069,427 @@
       renderAll();
       isRemoteUpdating = false;
     };
+
+    // ==================== CORE UTILITIES ====================
+    function todayISO() {
+      return new Date().toISOString().slice(0, 10);
+    }
+
+    function formatRp(num) {
+      const n = Math.round(Number(num) || 0);
+      const sign = n < 0 ? '-' : '';
+      return sign + 'Rp ' + Math.abs(n).toLocaleString('id-ID');
+    }
+
+    function esc(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(msg, type = 'success') {
+      const box = document.getElementById('toastContainer');
+      if (!box) return;
+      const el = document.createElement('div');
+      const colors = type === 'error'
+        ? 'bg-rose-600 text-white'
+        : type === 'info'
+          ? 'bg-slate-800 text-white'
+          : 'bg-emerald-600 text-white';
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold transition-all duration-300 ${colors}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 2800);
+    }
+
+    function sourceBadge(source) {
+      if (source === 'LOKAL') {
+        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-extrabold">LOKAL</span>`;
+      }
+      if (source === 'UMUM') {
+        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 text-[10px] font-extrabold">UMUM</span>`;
+      }
+      return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-extrabold">IMPOR</span>`;
+    }
+
+    function calcAdminForSale(cogs, revenue, adminPct, adminMode) {
+      const pct = (Number(adminPct) || 0) / 100;
+      if (adminMode === 'on_sell') return Math.round(revenue * pct);
+      return Math.round(cogs * pct);
+    }
+
+    function calcModalFinalUnit(pureCost, sellPrice) {
+      const pct = (Number(state.settings.adminPct) || 0) / 100;
+      if (state.settings.adminMode === 'on_sell') return Math.round(pureCost + (sellPrice * pct));
+      return Math.round(pureCost * (1 + pct));
+    }
+
+    function switchTab(tab) {
+      ['dashboard', 'stok', 'penjualan', 'pengeluaran', 'gemini'].forEach(t => {
+        const view = document.getElementById(`view-${t}`);
+        const btn = document.getElementById(`tab-${t}`);
+        if (view) view.classList.toggle('hidden', t !== tab);
+        if (btn) {
+          if (t === tab) {
+            btn.classList.add('tab-active');
+            btn.classList.remove('text-slate-600', 'hover:bg-slate-100');
+          } else {
+            btn.classList.remove('tab-active');
+            btn.classList.add('text-slate-600', 'hover:bg-slate-100');
+          }
+        }
+      });
+      renderAll();
+    }
+
+    function setGlobalAdminMode(mode) {
+      state.settings.adminMode = mode;
+      saveState();
+      renderAll();
+    }
+
+    function syncAdminFromDash() {
+      const val = Number(document.getElementById('dashAdminPct').value) || 0;
+      state.settings.adminPct = val;
+      saveState();
+      renderAll();
+    }
+
+    function saveGlobalSettings() {
+      state.settings.adminPct = Number(document.getElementById('globalAdminPct').value) || 0;
+      state.settings.defaultPacking = Number(document.getElementById('globalPacking').value) || 0;
+      state.settings.defaultRmaPct = Number(document.getElementById('globalRmaPct').value) || 0;
+      saveState();
+      renderAll();
+    }
+
+    function syncAdminControlsUI() {
+      const pct = state.settings.adminPct ?? 11;
+      const mode = state.settings.adminMode || 'on_cost';
+      const dPct = document.getElementById('dashAdminPct');
+      const gPct = document.getElementById('globalAdminPct');
+      if (dPct) dPct.value = pct;
+      if (gPct) gPct.value = pct;
+      const gPack = document.getElementById('globalPacking');
+      const gRma = document.getElementById('globalRmaPct');
+      if (gPack) gPack.value = state.settings.defaultPacking ?? 0;
+      if (gRma) gRma.value = state.settings.defaultRmaPct ?? 0;
+
+      const activeCls = 'px-2.5 py-1 rounded-lg text-[11px] font-semibold transition bg-white text-indigo-700 shadow-sm';
+      const idleCls = 'px-2.5 py-1 rounded-lg text-[11px] font-semibold transition text-slate-600';
+      const dCost = document.getElementById('dashBtnAdminCost');
+      const dSell = document.getElementById('dashBtnAdminSell');
+      if (dCost && dSell) {
+        dCost.className = mode === 'on_cost' ? activeCls : idleCls;
+        dSell.className = mode === 'on_sell' ? activeCls : idleCls;
+      }
+      const bCost = document.getElementById('btnAdminOnCost');
+      const bSell = document.getElementById('btnAdminOnSell');
+      if (bCost && bSell) {
+        bCost.className = mode === 'on_cost' ? 'px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-white text-indigo-700 shadow-sm' : 'px-3 py-1.5 rounded-lg text-xs font-semibold transition text-slate-600';
+        bSell.className = mode === 'on_sell' ? 'px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-white text-indigo-700 shadow-sm' : 'px-3 py-1.5 rounded-lg text-xs font-semibold transition text-slate-600';
+      }
+    }
+
+    function populateMonthFilters() {
+      const months = new Set();
+      state.stocks.forEach(s => { if (s.date) months.add(s.date.slice(0, 7)); });
+      state.sales.forEach(s => { if (s.date) months.add(s.date.slice(0, 7)); });
+      state.expenses.forEach(e => { if (e.date) months.add(e.date.slice(0, 7)); });
+      const sorted = Array.from(months).sort().reverse();
+      ['dashMonthFilter', 'salesMonthFilter', 'expMonthFilter'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const prev = el.value || 'all';
+        el.innerHTML = `<option value="all">Semua Bulan</option>` + sorted.map(m => `<option value="${m}">${m}</option>`).join('');
+        el.value = sorted.includes(prev) ? prev : 'all';
+      });
+    }
+
+    function renderAll() {
+      syncAdminControlsUI();
+      populateMonthFilters();
+      renderDashboard();
+      renderStockTable();
+      renderSalesTable();
+      renderExpensesTable();
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
+    function renderDashboard() {
+      const src = document.getElementById('dashSourceFilter')?.value || 'all';
+      const m = document.getElementById('dashMonthFilter')?.value || 'all';
+      const filteredStocks = state.stocks.filter(s => src === 'all' || s.source === src);
+      const filteredSales = state.sales.filter(s => (src === 'all' || s.source === src) && (m === 'all' || (s.date || '').startsWith(m)));
+      const filteredExpenses = state.expenses.filter(e => (src === 'all' || e.source === src || e.source === 'UMUM') && (m === 'all' || (e.date || '').startsWith(m)));
+
+      const totalUnits = filteredStocks.reduce((a, s) => a + (Number(s.qty) || 0), 0);
+      const stockPure = filteredStocks.reduce((a, s) => a + ((Number(s.qty) || 0) * (Number(s.pureCost) || 0)), 0);
+      const stockModalAdmin = filteredStocks.reduce((a, s) => a + ((Number(s.qty) || 0) * calcModalFinalUnit(s.pureCost, s.sellPrice)), 0);
+      const potRev = filteredStocks.reduce((a, s) => a + ((Number(s.qty) || 0) * (Number(s.sellPrice) || 0)), 0);
+      const salesReal = filteredSales.reduce((a, s) => a + (Number(s.revenue) || 0), 0);
+      const projProfit = potRev - stockModalAdmin;
+      const avgMargin = potRev > 0 ? ((projProfit / potRev) * 100).toFixed(1) : '0.0';
+      const totExpense = filteredExpenses.reduce((a, e) => a + (Number(e.amount) || 0), 0);
+
+      document.getElementById('kpiTotalUnits').textContent = totalUnits.toLocaleString('id-ID');
+      document.getElementById('kpiSkuCount').textContent = `${filteredStocks.length} SKU aktif`;
+      document.getElementById('kpiStockModalAdmin').textContent = formatRp(stockModalAdmin);
+      document.getElementById('kpiStockPure').textContent = `Murni: ${formatRp(stockPure)}`;
+      document.getElementById('kpiPotRev').textContent = formatRp(potRev);
+      document.getElementById('kpiSalesReal').textContent = `Terjual: ${formatRp(salesReal)}`;
+      document.getElementById('kpiProjProfit').textContent = formatRp(projProfit);
+      document.getElementById('kpiAvgMargin').textContent = `Margin rata-rata: ${avgMargin}%`;
+      document.getElementById('kpiTotalExpense').textContent = formatRp(totExpense);
+      document.getElementById('kpiExpenseCount').textContent = `${filteredExpenses.length} catatan`;
+
+      const impStocks = state.stocks.filter(s => s.source === 'IMPOR');
+      const lokStocks = state.stocks.filter(s => s.source === 'LOKAL');
+      document.getElementById('compImportUnits').textContent = `${impStocks.reduce((a, s) => a + s.qty, 0)} unit • ${impStocks.length} SKU`;
+      document.getElementById('compImportModal').textContent = formatRp(impStocks.reduce((a, s) => a + (s.qty * calcModalFinalUnit(s.pureCost, s.sellPrice)), 0));
+      document.getElementById('compLocalUnits').textContent = `${lokStocks.reduce((a, s) => a + s.qty, 0)} unit • ${lokStocks.length} SKU`;
+      document.getElementById('compLocalModal').textContent = formatRp(lokStocks.reduce((a, s) => a + (s.qty * calcModalFinalUnit(s.pureCost, s.sellPrice)), 0));
+
+      const lowItems = state.stocks.filter(s => s.qty <= s.minStock);
+      const navBadge = document.getElementById('navLowStockBadge');
+      const hdrBtn = document.getElementById('headerAlertBtn');
+      if (lowItems.length > 0) {
+        navBadge.textContent = lowItems.length;
+        navBadge.classList.remove('hidden');
+        document.getElementById('headerAlertText').textContent = `${lowItems.length} Alert`;
+        hdrBtn.classList.remove('hidden');
+        hdrBtn.classList.add('inline-flex');
+      } else {
+        navBadge.classList.add('hidden');
+        hdrBtn.classList.add('hidden');
+        hdrBtn.classList.remove('inline-flex');
+      }
+
+      const panel = document.getElementById('lowStockPanel');
+      if (panel) {
+        if (lowItems.length === 0) {
+          panel.innerHTML = `<div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold text-center">Semua stok SKU masih di atas batas minimum!</div>`;
+        } else {
+          panel.innerHTML = lowItems.map(s => `
+            <div class="p-3 rounded-xl bg-rose-50/70 border border-rose-200 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <p class="text-[10px] font-extrabold text-rose-700">${esc(s.sku)} ${sourceBadge(s.source)}</p>
+                <p class="text-xs font-semibold text-slate-800 truncate">${esc(s.name)}</p>
+              </div>
+              <div class="text-right shrink-0">
+                <p class="text-xs font-extrabold text-rose-600">Sisa ${s.qty}</p>
+                <p class="text-[10px] text-slate-500">Min ${s.minStock}</p>
+              </div>
+            </div>
+          `).join('');
+        }
+      }
+
+      renderCharts(filteredStocks, impStocks, lokStocks);
+    }
+
+    function renderCharts(filteredStocks, impStocks, lokStocks) {
+      if (typeof Chart === 'undefined') return;
+      const ctxSku = document.getElementById('skuChart');
+      if (ctxSku) {
+        if (skuChart) skuChart.destroy();
+        skuChart = new Chart(ctxSku, {
+          type: 'bar',
+          data: {
+            labels: filteredStocks.map(s => s.sku.split('-').slice(-1)[0] || s.sku),
+            datasets: [
+              { label: 'Modal (+Adm)', data: filteredStocks.map(s => s.qty * calcModalFinalUnit(s.pureCost, s.sellPrice)), backgroundColor: '#f59e0b', borderRadius: 6 },
+              { label: 'Potensi Omzet', data: filteredStocks.map(s => s.qty * s.sellPrice), backgroundColor: '#4f46e5', borderRadius: 6 },
+              { label: 'Est. Laba', data: filteredStocks.map(s => s.qty * (s.sellPrice - calcModalFinalUnit(s.pureCost, s.sellPrice))), backgroundColor: '#10b981', borderRadius: 6 }
+            ]
+          },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+        });
+      }
+      const ctxSrc = document.getElementById('sourceChart');
+      if (ctxSrc) {
+        if (sourceChart) sourceChart.destroy();
+        sourceChart = new Chart(ctxSrc, {
+          type: 'doughnut',
+          data: {
+            labels: ['IMPOR', 'LOKAL'],
+            datasets: [{
+              data: [
+                impStocks.reduce((a, s) => a + (s.qty * calcModalFinalUnit(s.pureCost, s.sellPrice)), 0),
+                lokStocks.reduce((a, s) => a + (s.qty * calcModalFinalUnit(s.pureCost, s.sellPrice)), 0)
+              ],
+              backgroundColor: ['#4f46e5', '#10b981'],
+              borderWidth: 0
+            }]
+          },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+        });
+      }
+      const ctxMon = document.getElementById('monthlyChart');
+      if (ctxMon) {
+        if (monthlyChart) monthlyChart.destroy();
+        const months = Array.from(new Set([...state.sales.map(s => (s.date || '').slice(0, 7)), ...state.expenses.map(e => (e.date || '').slice(0, 7))])).filter(Boolean).sort();
+        monthlyChart = new Chart(ctxMon, {
+          type: 'bar',
+          data: {
+            labels: months.length ? months : ['Belum ada'],
+            datasets: [
+              { label: 'Penjualan', data: months.map(m => state.sales.filter(s => (s.date || '').startsWith(m)).reduce((a, s) => a + s.revenue, 0)), backgroundColor: '#4f46e5', borderRadius: 6 },
+              { label: 'Pengeluaran', data: months.map(m => state.expenses.filter(e => (e.date || '').startsWith(m)).reduce((a, e) => a + e.amount, 0)), backgroundColor: '#f43f5e', borderRadius: 6 },
+              { label: 'Laba Bersih', data: months.map(m => state.sales.filter(s => (s.date || '').startsWith(m)).reduce((a, s) => a + s.netProfit, 0)), backgroundColor: '#10b981', borderRadius: 6 }
+            ]
+          },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+        });
+      }
+    }
+
+    function renderStockTable() {
+      const q = (document.getElementById('stockSearch')?.value || '').toLowerCase();
+      const src = document.getElementById('stockSourceFilter')?.value || 'all';
+      const st = document.getElementById('stockStatusFilter')?.value || 'all';
+      const list = state.stocks.filter(s => {
+        const matchQ = (s.sku || '').toLowerCase().includes(q) || (s.name || '').toLowerCase().includes(q) || (s.supplier || '').toLowerCase().includes(q);
+        const matchSrc = src === 'all' || s.source === src;
+        const matchSt = st === 'all' || (st === 'habis' ? s.qty <= 0 : st === 'menipis' ? (s.qty > 0 && s.qty <= s.minStock) : s.qty > s.minStock);
+        return matchQ && matchSrc && matchSt;
+      });
+      const tbody = document.getElementById('stockTableBody');
+      if (!tbody) return;
+      if (list.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="10" class="px-4 py-8 text-center text-slate-400 text-xs">Tidak ada SKU yang cocok.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = list.map(s => {
+        const modalFinal = calcModalFinalUnit(s.pureCost, s.sellPrice);
+        const profit = s.sellPrice - modalFinal;
+        const qtyCls = s.qty <= 0 ? 'text-rose-700 bg-rose-100' : s.qty <= s.minStock ? 'text-amber-700 bg-amber-100' : 'text-emerald-700 bg-emerald-50';
+        return `
+          <tr class="hover:bg-slate-50/80 transition">
+            <td class="px-4 py-3 text-xs font-extrabold text-indigo-700 whitespace-nowrap">${esc(s.sku)}</td>
+            <td class="px-4 py-3"><p class="font-semibold text-slate-900 text-xs">${esc(s.name)}</p><p class="text-[10px] text-slate-400">${esc(s.supplier || '-')} • ${esc(s.date || '')}</p></td>
+            <td class="px-3 py-3 text-center whitespace-nowrap">${sourceBadge(s.source)}</td>
+            <td class="px-3 py-3 text-center"><span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold ${qtyCls}">${s.qty}</span></td>
+            <td class="px-3 py-3 text-center text-xs text-slate-500 font-semibold">${s.minStock}</td>
+            <td class="px-4 py-3 text-right text-xs text-slate-600 whitespace-nowrap">${formatRp(s.pureCost)}</td>
+            <td class="px-4 py-3 text-right text-xs font-bold text-slate-900 whitespace-nowrap">${formatRp(modalFinal)}</td>
+            <td class="px-4 py-3 text-right text-xs font-bold text-indigo-700 whitespace-nowrap">${formatRp(s.sellPrice)}</td>
+            <td class="px-4 py-3 text-right text-xs font-extrabold ${profit >= 0 ? 'text-emerald-600' : 'text-rose-600'} whitespace-nowrap">${formatRp(profit)}</td>
+            <td class="px-4 py-3 text-center whitespace-nowrap">
+              <div class="inline-flex items-center gap-1">
+                <button onclick="openQuickAction('${s.id}','restock')" class="px-2 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 text-[10px] font-bold">+Stok</button>
+                <button onclick="openQuickAction('${s.id}','sale')" class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[10px] font-bold">-Jual</button>
+                <button onclick="openEditStockModal('${s.id}')" class="p-1.5 rounded-lg hover:bg-slate-200 text-slate-600"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                <button onclick="deleteStock('${s.id}')" class="p-1.5 rounded-lg hover:bg-rose-100 text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
+    function exportStockExcel() {
+      const data = state.stocks.map(s => ({
+        SKU: s.sku, Sumber: s.source, Tanggal: s.date, Supplier: s.supplier || '', Produk: s.name,
+        Qty: s.qty, MinStok: s.minStock, ModalMurni: s.pureCost, ModalFinal: calcModalFinalUnit(s.pureCost, s.sellPrice),
+        HargaJual: s.sellPrice, EstLabaPerPcs: s.sellPrice - calcModalFinalUnit(s.pureCost, s.sellPrice)
+      }));
+      const ws = XLSX.utils.json_to_sheet(data);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Stok_SKU');
+      XLSX.writeFile(wb, `2NDPC_Stok_SKU_${todayISO()}.xlsx`);
+      showToast('Excel Stok SKU diunduh');
+    }
+
+    function refreshLocalSkuCode() {
+      const d = (document.getElementById('locDate').value || todayISO()).replace(/-/g, '');
+      const count = String(state.stocks.filter(s => s.source === 'LOKAL').length + 1).padStart(2, '0');
+      document.getElementById('locSku').value = `LOK-${d}-${count}`;
+    }
+
+    function openLocalModal() {
+      document.getElementById('locDate').value = todayISO();
+      refreshLocalSkuCode();
+      document.getElementById('locName').value = '';
+      document.getElementById('locSupplier').value = '';
+      document.getElementById('locQty').value = 1;
+      document.getElementById('locBuyPrice').value = 0;
+      document.getElementById('locShipping').value = 0;
+      document.getElementById('locMinStock').value = 5;
+      document.getElementById('locSellPrice').value = 0;
+      calcLocalHpp();
+      document.getElementById('localModal').classList.remove('hidden');
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+    function closeLocalModal() { document.getElementById('localModal').classList.add('hidden'); }
+
+    function calcLocalHpp() {
+      const qty = Math.max(1, Number(document.getElementById('locQty').value) || 1);
+      const buy = Number(document.getElementById('locBuyPrice').value) || 0;
+      const ship = Number(document.getElementById('locShipping').value) || 0;
+      const hpp = Math.round(((qty * buy) + ship) / qty);
+      document.getElementById('locHppPreview').textContent = formatRp(hpp);
+      return hpp;
+    }
+
+    function saveLocalStock(e) {
+      e.preventDefault();
+      const sku = document.getElementById('locSku').value.trim();
+      const date = document.getElementById('locDate').value || todayISO();
+      const name = document.getElementById('locName').value.trim();
+      const supplier = document.getElementById('locSupplier').value.trim() || 'Supplier Lokal';
+      const qty = Math.max(1, Number(document.getElementById('locQty').value) || 1);
+      const buy = Number(document.getElementById('locBuyPrice').value) || 0;
+      const ship = Number(document.getElementById('locShipping').value) || 0;
+      const minStock = Number(document.getElementById('locMinStock').value) || 5;
+      const sellPrice = Number(document.getElementById('locSellPrice').value) || 0;
+      const pureCost = calcLocalHpp();
+
+      state.stocks.unshift({ id: `stk-lok-${Date.now()}`, sku, source: 'LOKAL', date, supplier, name, qty, netRmb: 0, pureCost, sellPrice, minStock });
+      if (document.getElementById('locRecordExpense').checked) {
+        if (qty * buy > 0) state.expenses.unshift({ id: `exp-lok-${Date.now()}-1`, date, category: 'Belanja Lokal', source: 'LOKAL', sku, description: `Belanja Lokal ${name} (${qty} pcs)`, amount: qty * buy });
+        if (ship > 0) state.expenses.unshift({ id: `exp-lok-${Date.now()}-2`, date, category: 'Ongkir/Cargo', source: 'LOKAL', sku, description: `Ongkir Lokal ${name}`, amount: ship });
+      }
+      saveState();
+      closeLocalModal();
+      renderAll();
+      showToast('Stok Lokal berhasil ditambahkan!');
+    }
+
+    function openEditStockModal(id) {
+      const s = state.stocks.find(x => x.id === id);
+      if (!s) return;
+      document.getElementById('stId').value = s.id;
+      document.getElementById('stSku').value = s.sku;
+      document.getElementById('stSource').value = s.source;
+      document.getElementById('stName').value = s.name;
+      document.getElementById('stQty').value = s.qty;
+      document.getElementById('stMinStock').value = s.minStock;
+      document.getElementById('stPureCost').value = s.pureCost;
+      document.getElementById('stSellPrice').value = s.sellPrice;
+      document.getElementById('stockModal').classList.remove('hidden');
+    }
+    function closeStockModal() { document.getElementById('stockModal').classList.add('hidden'); }
+
+    function saveStockItem(e) {
+      e.preventDefault();
+      const id = document.getElementById('stId').value;
+      const s = state.stocks.find(x => x.id === id);
+      if (s) {
+        s.sku = document.getElementById('stSku').value.trim();
+        s.source = document.getElementById('stSource').value;
+        s.name = document.getElementById('stName').value.trim();
+        s.qty = Number(document.getElementById('stQty').value) || 0;
+        s.minStock = Number(document.getElementById('stMinStock').value) || 0;
+        s.pureCost = Number(document.getElementById('stPureCost').value) || 0;
+        s.sellPrice = Number(document.getElementById('stSellPrice').value) || 0;
       }
       saveState();
       closeStockModal();
@@ -1812,7 +2233,7 @@ TOTAL PENGELUARAN: ${state.expenses.length} catatan | Total: ${formatRp(totExp)}
   <!-- ==================== FIREBASE REAL-TIME SYNC ==================== -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyBUn3sqO5aOVLhlntPvpDtSbp5gOfgO_4I",
@@ -1829,6 +2250,15 @@ TOTAL PENGELUARAN: ${state.expenses.length} catatan | Total: ${formatRp(totExp)}
       const app = initializeApp(firebaseConfig);
       const db = getFirestore(app);
       const stateRef = doc(db, "secondpc_app", "main_state");
+      let hasSeeded = false;
+      let isConnected = false;
+
+      // Timeout agar status tidak tertahan selamanya di "Menghubungkan Cloud..."
+      const connectTimer = setTimeout(() => {
+        if (!isConnected) {
+          setCloudStatus("error", "Offline (Lokal)");
+        }
+      }, 4000);
 
       cloudSaveFn = async (newState) => {
         try {
@@ -1837,34 +2267,53 @@ TOTAL PENGELUARAN: ${state.expenses.length} catatan | Total: ${formatRp(totExp)}
             ...newState,
             updatedAt: new Date().toISOString()
           });
+          isConnected = true;
+          clearTimeout(connectTimer);
           setCloudStatus("online", "Cloud Aktif");
         } catch (err) {
           console.error("Firebase save error:", err);
-          setCloudStatus("error", "Gagal Simpan Cloud");
+          setCloudStatus("error", "Offline (Lokal)");
         }
       };
 
-      // Inisialisasi awal: jika Cloud masih kosong, upload data lokal saat ini
-      const initialSnap = await getDoc(stateRef);
-      if (!initialSnap.exists()) {
-        await setDoc(stateRef, {
-          ...state,
-          updatedAt: new Date().toISOString()
-        });
-      }
-
-      // Listener real-time lintas perangkat (HP & Laptop)
+      // Listener real-time lintas perangkat (aman untuk mode offline/lambat)
       onSnapshot(
         stateRef,
-        (snap) => {
-          if (snap.exists() && !snap.metadata.hasPendingWrites) {
-            window.applyCloudState(snap.data());
+        async (snap) => {
+          if (snap.exists()) {
+            isConnected = true;
+            clearTimeout(connectTimer);
+            if (!snap.metadata.hasPendingWrites) {
+              window.applyCloudState(snap.data());
+            }
+            setCloudStatus("online", "Cloud Aktif");
+          } else if (!snap.metadata.fromCache && !hasSeeded) {
+            // Jika Cloud benar-benar kosong (bukan dari cache offline), upload data lokal saat ini
+            hasSeeded = true;
+            try {
+              await setDoc(stateRef, {
+                ...state,
+                updatedAt: new Date().toISOString()
+              });
+              isConnected = true;
+              clearTimeout(connectTimer);
+              setCloudStatus("online", "Cloud Aktif");
+            } catch (seedErr) {
+              console.warn("Firebase seed skipped:", seedErr);
+              setCloudStatus("error", "Offline (Lokal)");
+            }
+          } else if (snap.metadata.fromCache) {
+            setCloudStatus("error", "Offline (Lokal)");
           }
-          setCloudStatus("online", "Cloud Aktif");
         },
         (err) => {
           console.error("Firebase snapshot error:", err);
-          setCloudStatus("error", "Offline / Cek Rules");
+          clearTimeout(connectTimer);
+          if (err && err.code === "permission-denied") {
+            setCloudStatus("error", "Izin Ditolak (Cek Rules)");
+          } else {
+            setCloudStatus("error", "Offline (Lokal)");
+          }
         }
       );
     } catch (err) {
