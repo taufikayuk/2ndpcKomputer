@@ -1047,7 +1047,19 @@
           return typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
         } catch (e) {}
       }
-      return null;
+      // GANTI NILAI DI BAWAH INI dengan konfigurasi Web App dari Firebase Console Anda
+      // agar sinkronisasi Cloud aktif saat di-upload ke GitHub Pages:
+      const manualConfig = {
+        apiKey: "AIzaSyBUn3sqO5aOVLhlntPvpDtSbp5gOfgO_4I",
+        authDomain: "secondpc-komputer.firebaseapp.com",
+        databaseURL: "https://secondpc-komputer-default-rtdb.asia-southeast1.firebasedatabase.app",
+        projectId: "secondpc-komputer",
+        storageBucket: "secondpc-komputer.firebasestorage.app",
+        messagingSenderId: "733607439979",
+        appId: "1:733607439979:web:012a7546455dd811770b2e",
+        measurementId: "G-TNGE22E6M8"
+      };
+      return manualConfig.apiKey && manualConfig.projectId ? manualConfig : null;
     }
 
     window.pushCloudState = async function(dataToSave) {
