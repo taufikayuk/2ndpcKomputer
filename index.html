@@ -4,7 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>2NDPC KOMPUTER — Rekap Stok & Keuangan</title>
+  <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Font Inter -->
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
     body { font-family: 'Inter', sans-serif; }
@@ -97,7 +99,7 @@
     <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex-1 space-y-6">
 
       <!-- Toast Notification -->
-      <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-sm font-medium px-4 py-3 rounded-xl shadow-lg"></div>
+      <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-sm font-medium px-4 py-3 rounded-xl shadow-lg max-w-xs sm:max-w-sm"></div>
 
       <!-- ==================== TAB 1: DASHBOARD ==================== -->
       <section id="section-dashboard" class="space-y-4">
@@ -157,7 +159,8 @@
       <section id="section-stock" class="hidden space-y-6">
         <!-- Form Tambah Stok -->
         <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
-          <h2 class="font-bold text-slate-900 mb-4">Tambah / Input Stok Baru (SKU)</h2>
+          <h2 class="font-bold text-slate-900 mb-1">Tambah / Input Stok Baru (SKU)</h2>
+          <p class="text-xs text-slate-500 mb-4">Jika SKU sudah ada, Qty otomatis ditambahkan dan Harga Modal (HPP) dihitung rata-rata tertimbang.</p>
           <form onsubmit="addStockItem(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
             <input id="stock-sku" type="text" required placeholder="SKU (cth: PSUDEL002)" class="border border-slate-300 rounded-xl px-3 py-2 text-sm uppercase focus:outline-none focus:ring-2 focus:ring-slate-900" />
             <input id="stock-name" type="text" required placeholder="Nama Barang" class="border border-slate-300 rounded-xl px-3 py-2 text-sm lg:col-span-2 focus:outline-none focus:ring-2 focus:ring-slate-900" />
@@ -175,10 +178,13 @@
           </form>
         </div>
 
-        <!-- Tabel Stok (Tanpa Kolom Harga Jual) -->
+        <!-- Tabel Stok (Edit Qty & HPP Inline, Tanpa Kolom Harga Jual) -->
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
           <div class="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
-            <h2 class="font-bold text-slate-900">Daftar Stok</h2>
+            <div>
+              <h2 class="font-bold text-slate-900">Daftar Stok</h2>
+              <p class="text-[11px] text-slate-500">Qty &amp; Modal Murni (HPP) bisa langsung diedit di dalam tabel.</p>
+            </div>
             <div class="flex flex-wrap items-center gap-2">
               <button onclick="downloadStockTemplateCSV()" class="text-xs font-semibold px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 cursor-pointer">
                 Template Import
@@ -217,12 +223,12 @@
 
       <!-- ==================== TAB 3: HARGA JUAL ==================== -->
       <section id="section-pricing" class="hidden space-y-6">
-        <!-- Pengaturan Global (Tanpa Margin Global) -->
+        <!-- Pengaturan Global Biaya -->
         <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div>
               <h2 class="font-bold text-slate-900">Pengaturan Global Biaya</h2>
-              <p class="text-xs text-slate-500">Default Admin 11%, Biaya Lain 0. Margin default otomatis: &lt;500rb = 100rb, &lt;1jt = 200rb, &lt;1,5jt = 300rb, dst. (Diedit 1 per 1 di tabel). Harga Umum dibulatkan ke atas kelipatan Rp5.000.</p>
+              <p class="text-xs text-slate-500">Default Admin 11%, Biaya Lain 0. Margin default otomatis: &lt;500rb = 100rb, &lt;1jt = 200rb, &lt;1,5jt = 300rb, dst. (Diedit 1 per 1 di tabel). Harga Umum dibulatkan ke atas kelipatan Rp5.000 &amp; margin disesuaikan otomatis. Harga Qty (&gt;5pcs) = Harga Jual &minus; Admin &minus; Biaya Lain-lain.</p>
             </div>
           </div>
           <div class="flex flex-wrap items-end gap-3">
@@ -233,8 +239,8 @@
             <div>
               <label class="block text-xs font-semibold text-slate-600 mb-1">Biaya Lain Global</label>
               <div class="flex">
-                <input id="global-other-val" type="text" inputmode="decimal" oninput="if(document.getElementById('global-other-type').value==='rp') formatInputRibuan(this)" value="0" class="w-28 border border-slate-300 rounded-l-xl px-3 py-2 text-sm text-right" />
-                <select id="global-other-type" class="border border-l-0 border-slate-300 rounded-r-xl px-2 py-2 text-sm bg-slate-50">
+                <input id="global-other-val" type="text" inputmode="decimal" oninput="onGlobalOtherValInput(this)" value="0" class="w-28 border border-slate-300 rounded-l-xl px-3 py-2 text-sm text-right" />
+                <select id="global-other-type" onchange="onGlobalOtherTypeChange()" class="border border-l-0 border-slate-300 rounded-r-xl px-2 py-2 text-sm bg-slate-50">
                   <option value="rp">Rp</option>
                   <option value="pct">%</option>
                 </select>
@@ -271,6 +277,7 @@
                   <th class="px-4 py-3 text-center">Biaya Lain</th>
                   <th class="px-4 py-3 text-center">Margin (Rp)</th>
                   <th class="px-4 py-3 text-right">Harga Jual</th>
+                  <th class="px-4 py-3 text-right">Harga Qty (&gt;5pcs)</th>
                 </tr>
               </thead>
               <tbody id="pricing-table-body" class="divide-y divide-slate-100"></tbody>
@@ -285,7 +292,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div>
               <h2 class="font-bold text-slate-900">Catat Penjualan Baru</h2>
-              <p class="text-xs text-slate-500">Pilih SKU untuk mengisi harga jual, biaya admin, dan biaya lain secara otomatis.</p>
+              <p class="text-xs text-slate-500">Pilih SKU untuk mengisi harga jual, biaya admin, dan biaya lain secara otomatis sesuai pengaturan Harga Jual. Tipe <strong>Qty &gt;5pcs</strong> otomatis tanpa Biaya Admin &amp; Biaya Lain.</p>
             </div>
           </div>
           <form onsubmit="addSale(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
@@ -301,26 +308,26 @@
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-600 mb-1">Qty</label>
-              <input id="sale-qty" type="number" min="1" value="1" required oninput="updateSalePreview()" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900" />
+              <input id="sale-qty" type="number" min="1" value="1" required oninput="onSaleQtyOrPriceChange()" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900" />
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-600 mb-1">Tipe Harga</label>
               <select id="sale-price-type" onchange="onSaleSkuChange()" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900">
                 <option value="general">Harga Umum</option>
-                <option value="reseller">Qty &gt;5pcs (Tanpa Admin)</option>
+                <option value="reseller">Qty &gt;5pcs (Tanpa Admin &amp; Biaya Lain)</option>
               </select>
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-600 mb-1">Harga Jual / Unit (Rp)</label>
-              <input id="sale-price" type="text" inputmode="numeric" required oninput="formatInputRibuan(this); updateSalePreview()" placeholder="0" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm text-right focus:outline-none focus:ring-2 focus:ring-slate-900" />
+              <input id="sale-price" type="text" inputmode="numeric" required oninput="formatInputRibuan(this); onSaleQtyOrPriceChange()" placeholder="0" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm text-right focus:outline-none focus:ring-2 focus:ring-slate-900" />
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-600 mb-1">Biaya Admin Total (Rp)</label>
-              <input id="sale-admin-fee" type="text" inputmode="numeric" value="0" oninput="formatInputRibuan(this); updateSalePreview()" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm text-right focus:outline-none focus:ring-2 focus:ring-slate-900" />
+              <input id="sale-admin-fee" type="text" inputmode="numeric" value="0" oninput="formatInputRibuan(this); onSaleFeeManualInput()" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm text-right focus:outline-none focus:ring-2 focus:ring-slate-900" />
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-600 mb-1">Biaya Lain Total (Rp)</label>
-              <input id="sale-other-fee" type="text" inputmode="numeric" value="0" oninput="formatInputRibuan(this); updateSalePreview()" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm text-right focus:outline-none focus:ring-2 focus:ring-slate-900" />
+              <input id="sale-other-fee" type="text" inputmode="numeric" value="0" oninput="formatInputRibuan(this); onSaleFeeManualInput()" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm text-right focus:outline-none focus:ring-2 focus:ring-slate-900" />
             </div>
             <div class="lg:col-span-2">
               <label class="block text-xs font-semibold text-slate-600 mb-1">Pembeli / Catatan (Opsional)</label>
@@ -450,7 +457,7 @@
       <div class="max-w-5xl mx-auto px-4 sm:px-6 py-5 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 class="text-xl font-extrabold tracking-tight">2NDPC KOMPUTER — PRICE LIST</h1>
-          <p class="text-xs text-slate-300 mt-0.5">Daftar harga terbaru • Harga Qty &gt;5pcs (tanpa biaya admin) &amp; Harga Umum</p>
+          <p class="text-xs text-slate-300 mt-0.5">Daftar harga terbaru • Harga Qty &gt;5pcs (tanpa biaya admin &amp; biaya lain) &amp; Harga Umum</p>
         </div>
         <button id="back-to-admin-btn" onclick="exitPublicPriceListPreview()" class="hidden bg-white/10 hover:bg-white/20 text-white text-xs font-semibold px-4 py-2 rounded-xl cursor-pointer">
           &larr; Kembali ke Admin
@@ -515,7 +522,9 @@
         adminPct: 11,
         otherType: 'rp',
         otherVal: 0,
-        margin: 100000
+        margin: 100000,
+        manualPrice: null,
+        isCustomMargin: false
       }
     ];
 
@@ -526,63 +535,66 @@
       expenses: []
     };
 
-    function getDefaultMargin(cost) {
-      const c = Number(cost) || 0;
-      return (Math.floor(c / 500000) + 1) * 100000;
+    // Flag agar input manual Biaya Admin / Biaya Lain di form Penjualan tidak tertimpa saat mengubah Qty
+    let saleFeesManual = false;
+
+    const MONTH_NAMES_ID = [
+      'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+      'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+    ];
+
+    // ==================== HELPER FORMAT & SANITASI ====================
+    function getTodayLocal() {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
     }
 
-    function calcPricing(item) {
-      const cost = Number(item.cost) || 0;
-      const adminPct = item.adminPct !== undefined ? Number(item.adminPct) : 11;
-      const otherType = item.otherType || 'rp';
-      const otherVal = Number(item.otherVal) || 0;
-      const baseMargin = item.margin !== undefined ? Number(item.margin) : getDefaultMargin(cost);
-
-      const otherCost = otherType === 'pct' ? Math.round((cost * otherVal) / 100) : otherVal;
-      const factor = Math.max(0.01, 1 - adminPct / 100);
-
-      let generalPrice;
-      if (item.manualPrice !== undefined && item.manualPrice !== null && Number(item.manualPrice) > 0) {
-        // Jika Harga Jual diinput manual, gunakan nilai tersebut
-        generalPrice = Math.round(Number(item.manualPrice));
-      } else {
-        // Hitung dari margin lalu bulatkan ke atas kelipatan Rp5.000
-        const rawReseller = Math.round(cost + otherCost + baseMargin);
-        const rawGeneral = rawReseller / factor;
-        generalPrice = Math.ceil(rawGeneral / 5000) * 5000;
-      }
-
-      // Sesuaikan margin sesungguhnya pasca pembulatan / input manual
-      const actualMargin = Math.round(generalPrice * factor - cost - otherCost);
-      // Harga Qty >5pcs (tanpa biaya admin) berdasarkan margin sesungguhnya
-      const resellerPrice = Math.round(cost + otherCost + actualMargin);
-
-      return { cost, adminPct, otherType, otherVal, otherCost, margin: actualMargin, resellerPrice, generalPrice };
-    }
-
-    function formatRp(n) {
-      return 'Rp' + Math.round(Number(n) || 0).toLocaleString('id-ID');
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
     }
 
     function formatRibuan(n) {
-      const num = Math.round(Number(n) || 0);
-      return num.toLocaleString('id-ID');
+      const val = Math.round(Number(n) || 0);
+      return val.toLocaleString('id-ID');
     }
 
-    function parseAngka(val) {
-      if (val === undefined || val === null) return 0;
-      const cleaned = String(val).replace(/[^0-9-]/g, '');
-      return Number(cleaned) || 0;
+    function formatRp(n) {
+      const val = Math.round(Number(n) || 0);
+      return val < 0
+        ? '-Rp' + Math.abs(val).toLocaleString('id-ID')
+        : 'Rp' + val.toLocaleString('id-ID');
+    }
+
+    function parseRibuan(val) {
+      const str = String(val ?? '').replace(/[^0-9]/g, '');
+      return str ? Number(str) : 0;
+    }
+
+    function parseDecimal(val) {
+      const clean = String(val ?? '').trim().replace(/\s+/g, '').replace(',', '.').replace(/[^0-9.-]/g, '');
+      const num = Number(clean);
+      return Number.isFinite(num) ? num : 0;
     }
 
     function formatInputRibuan(el) {
       if (!el) return;
       const digits = String(el.value || '').replace(/[^0-9]/g, '');
-      if (digits === '') {
-        el.value = '';
-        return;
-      }
-      el.value = Number(digits).toLocaleString('id-ID');
+      el.value = digits ? Number(digits).toLocaleString('id-ID') : '';
+    }
+
+    function formatMonthLabel(ym) {
+      if (!ym || !/^\d{4}-\d{2}$/.test(ym)) return ym || '-';
+      const [year, month] = ym.split('-');
+      const idx = Number(month) - 1;
+      return `${MONTH_NAMES_ID[idx] || month} ${year}`;
     }
 
     function getCategory(sku) {
@@ -595,9 +607,211 @@
       el.textContent = msg;
       el.classList.remove('hidden');
       clearTimeout(window.__toastTimer);
-      window.__toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+      window.__toastTimer = setTimeout(() => el.classList.add('hidden'), 3000);
     }
 
+    // ==================== HELPER CSV (ROBUST UNTUK EXCEL INDONESIA & US) ====================
+    function detectCsvDelimiter(text) {
+      const firstLine = (text.split(/\r?\n/).find(l => l.trim().length > 0)) || '';
+      const semiCount = (firstLine.match(/;/g) || []).length;
+      const commaCount = (firstLine.match(/,/g) || []).length;
+      return semiCount > commaCount ? ';' : ',';
+    }
+
+    function parseCsvRows(rawText) {
+      const text = String(rawText || '').replace(/^\uFEFF/, '');
+      const delim = detectCsvDelimiter(text);
+      const rows = [];
+      let row = [];
+      let field = '';
+      let inQuotes = false;
+
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        const next = text[i + 1];
+        if (inQuotes) {
+          if (ch === '"' && next === '"') {
+            field += '"';
+            i++;
+          } else if (ch === '"') {
+            inQuotes = false;
+          } else {
+            field += ch;
+          }
+        } else {
+          if (ch === '"') {
+            inQuotes = true;
+          } else if (ch === delim) {
+            row.push(field.trim());
+            field = '';
+          } else if (ch === '\n' || ch === '\r') {
+            if (ch === '\r' && next === '\n') i++;
+            row.push(field.trim());
+            if (row.some(c => c !== '')) rows.push(row);
+            row = [];
+            field = '';
+          } else {
+            field += ch;
+          }
+        }
+      }
+      row.push(field.trim());
+      if (row.some(c => c !== '')) rows.push(row);
+      return rows;
+    }
+
+    function parseCsvNumber(raw) {
+      if (raw === undefined || raw === null) return NaN;
+      let s = String(raw).trim().replace(/rp/gi, '').replace(/\s+/g, '');
+      if (!s) return NaN;
+      if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) {
+        // Format Indonesia: 1.500.000 atau 1.500.000,50
+        s = s.replace(/\./g, '').replace(',', '.');
+      } else if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) {
+        // Format US: 1,500,000 atau 1,500,000.50
+        s = s.replace(/,/g, '');
+      } else {
+        s = s.replace(',', '.').replace(/[^0-9.-]/g, '');
+      }
+      const n = Number(s);
+      return Number.isFinite(n) ? n : NaN;
+    }
+
+    function csvEscape(val) {
+      const s = String(val ?? '');
+      if (/[",\n\r;]/.test(s)) {
+        return '"' + s.replace(/"/g, '""') + '"';
+      }
+      return s;
+    }
+
+    function triggerDownloadCSV(filename, content) {
+      const blob = new Blob(['\uFEFF' + content], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    // ==================== ATURAN PERHITUNGAN HARGA JUAL & QTY ====================
+    function getDefaultMargin(cost) {
+      const c = Math.max(0, Number(cost) || 0);
+      return (Math.floor(c / 500000) + 1) * 100000;
+    }
+
+    function normalizeStockItem(raw) {
+      const cost = Math.max(0, Number(raw.cost) || 0);
+      const rawAdmin = raw.adminPct !== undefined && raw.adminPct !== null && raw.adminPct !== '' ? Number(raw.adminPct) : 11;
+      const adminPct = Number.isFinite(rawAdmin) ? Math.max(0, Math.min(99, rawAdmin)) : 11;
+      const otherType = raw.otherType === 'pct' ? 'pct' : 'rp';
+      let otherVal = Number(raw.otherVal);
+      if (!Number.isFinite(otherVal) || otherVal < 0) otherVal = 0;
+      if (otherType === 'pct') {
+        otherVal = Math.min(Math.max(0, 99 - adminPct), otherVal);
+      }
+      const manualPrice = raw.manualPrice !== undefined && raw.manualPrice !== null && Number(raw.manualPrice) > 0
+        ? Math.round(Number(raw.manualPrice))
+        : null;
+      const margin = raw.margin !== undefined && raw.margin !== null && Number.isFinite(Number(raw.margin))
+        ? Math.round(Number(raw.margin))
+        : getDefaultMargin(cost);
+
+      return {
+        id: raw.id || ('sku-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6)),
+        sku: String(raw.sku || '').trim().toUpperCase(),
+        name: String(raw.name || '').trim(),
+        source: String(raw.source || 'LOKAL').trim().toUpperCase(),
+        supplier: String(raw.supplier || '').trim(),
+        date: raw.date || getTodayLocal(),
+        qty: Math.max(0, Math.round(Number(raw.qty) || 0)),
+        cost,
+        adminPct,
+        otherType,
+        otherVal,
+        margin,
+        manualPrice,
+        isCustomMargin: Boolean(raw.isCustomMargin || manualPrice !== null)
+      };
+    }
+
+    function calcPricing(item) {
+      const cost = Math.max(0, Number(item.cost) || 0);
+      const rawAdmin = item.adminPct !== undefined && item.adminPct !== null && item.adminPct !== '' ? Number(item.adminPct) : 11;
+      const adminPct = Number.isFinite(rawAdmin) ? Math.max(0, Math.min(99, rawAdmin)) : 11;
+      const otherType = item.otherType === 'pct' ? 'pct' : 'rp';
+      const rawOtherVal = Number(item.otherVal) || 0;
+      const otherVal = otherType === 'pct'
+        ? Math.max(0, Math.min(Math.max(0, 99 - adminPct), rawOtherVal))
+        : Math.max(0, rawOtherVal);
+      const otherPct = otherType === 'pct' ? otherVal : 0;
+      const otherRp = otherType === 'rp' ? Math.round(otherVal) : 0;
+      const baseMargin = item.margin !== undefined && item.margin !== null && Number.isFinite(Number(item.margin))
+        ? Number(item.margin)
+        : getDefaultMargin(cost);
+
+      // Total persentase potongan dari Harga Jual (Biaya Admin % + Biaya Lain %)
+      const factor = Math.max(0.01, 1 - (adminPct + otherPct) / 100);
+
+      let generalPrice;
+      const isManual = item.manualPrice !== undefined && item.manualPrice !== null && Number(item.manualPrice) > 0;
+      if (isManual) {
+        // Jika Harga Jual diinput manual, gunakan nilai tersebut apa adanya
+        generalPrice = Math.round(Number(item.manualPrice));
+      } else {
+        // Hitung Harga Jual dari modal + target margin + biaya lain (Rp) dibagi (1 - total %), lalu bulatkan ke atas Rp5.000
+        const rawGeneral = (cost + otherRp + baseMargin) / factor;
+        generalPrice = Math.ceil(rawGeneral / 5000) * 5000;
+      }
+
+      // Potongan dihitung langsung dari Harga Jual: Biaya Admin (%) + Biaya Lain-lain (% dari Harga Jual atau nominal Rp)
+      const adminDiscount = Math.round((generalPrice * adminPct) / 100);
+      const otherCost = otherType === 'pct' ? Math.round((generalPrice * otherPct) / 100) : otherRp;
+      const totalDiscount = adminDiscount + otherCost;
+
+      // Harga Qty (>5pcs) = Harga Jual dikurangi total potongan (Biaya Admin + Biaya Lain-lain)
+      const resellerPrice = Math.max(0, generalPrice - totalDiscount);
+
+      // Margin sesungguhnya pasca pembulatan / input manual (netto setelah semua potongan)
+      const actualMargin = Math.round(resellerPrice - cost);
+
+      return {
+        cost,
+        adminPct,
+        otherType,
+        otherVal,
+        otherPct,
+        otherRp,
+        otherCost,
+        margin: actualMargin,
+        resellerPrice,
+        generalPrice,
+        adminDiscount,
+        totalDiscount,
+        isManual
+      };
+    }
+
+    // Helper menghitung total biaya admin & biaya lain pada suatu transaksi penjualan berdasarkan harga jual per unit
+    function calcSaleFeesForItem(item, unitPrice, qty, priceType) {
+      if (priceType === 'reseller') {
+        return { adminFee: 0, otherFee: 0 };
+      }
+      const p = calcPricing(item);
+      const adminFeeUnit = Math.round((unitPrice * p.adminPct) / 100);
+      const otherFeeUnit = p.otherType === 'pct'
+        ? Math.round((unitPrice * p.otherVal) / 100)
+        : Math.round(p.otherVal);
+      return {
+        adminFee: adminFeeUnit * qty,
+        otherFee: otherFeeUnit * qty
+      };
+    }
+
+    // ==================== PENYIMPANAN LOKAL & CLOUD ====================
     function loadLocalState() {
       try {
         const raw = window.localStorage ? window.localStorage.getItem(STORAGE_KEY) : null;
@@ -606,7 +820,7 @@
           if (parsed && Array.isArray(parsed.stock)) {
             state = {
               pin: parsed.pin || DEFAULT_PIN,
-              stock: parsed.stock,
+              stock: parsed.stock.map(normalizeStockItem),
               sales: Array.isArray(parsed.sales) ? parsed.sales : [],
               expenses: Array.isArray(parsed.expenses) ? parsed.expenses : []
             };
@@ -615,7 +829,7 @@
       } catch (e) {
         console.warn('Local load skipped:', e);
       }
-      if (!state.stock.some(i => i.sku === 'PSUDEL001') && state.stock.length === 0) {
+      if (state.stock.length === 0) {
         state.stock = JSON.parse(JSON.stringify(DEFAULT_STOCK));
       }
     }
@@ -625,7 +839,9 @@
         if (window.localStorage) {
           window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         }
-      } catch (e) {}
+      } catch (e) {
+        console.warn('Local save skipped:', e);
+      }
       if (pushCloud && typeof window.pushCloudState === 'function') {
         window.pushCloudState(state);
       }
@@ -634,7 +850,7 @@
     window.applyCloudState = function(cloudData) {
       if (!cloudData || typeof cloudData !== 'object') return;
       if (Array.isArray(cloudData.stock)) {
-        state.stock = cloudData.stock;
+        state.stock = cloudData.stock.map(normalizeStockItem);
       }
       if (Array.isArray(cloudData.sales)) {
         state.sales = cloudData.sales;
@@ -694,9 +910,11 @@
       document.getElementById('new-pin-input').value = '';
       document.getElementById('change-pin-modal').classList.remove('hidden');
     }
+
     function closeChangePinModal() {
       document.getElementById('change-pin-modal').classList.add('hidden');
     }
+
     function saveNewPin() {
       const val = document.getElementById('new-pin-input').value.trim();
       if (val.length < 4) return showToast('PIN minimal 4 karakter.');
@@ -719,117 +937,153 @@
       renderAll();
     }
 
-    // ==================== KATEGORI FILTER ====================
+    // ==================== FILTER KATEGORI & BULAN ====================
     function populateCategoryDropdowns() {
       const cats = [...new Set(state.stock.map(i => getCategory(i.sku)))].sort();
       ['stock-category-filter', 'pricing-category-filter', 'public-category-filter'].forEach(id => {
         const el = document.getElementById(id);
         if (!el) return;
         const current = el.value || 'ALL';
-        el.innerHTML = '<option value="ALL">Semua Kategori</option>' + cats.map(c => `<option value="${c}">${c}</option>`).join('');
+        el.innerHTML = '<option value="ALL">Semua Kategori</option>' + cats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
         el.value = cats.includes(current) ? current : 'ALL';
       });
     }
 
-    // ==================== RENDER DASHBOARD ====================
-    function populateDashboardMonthFilter() {
+    function populateDashMonthDropdown() {
       const el = document.getElementById('dash-month-filter');
       if (!el) return;
       const current = el.value || '';
-      const months = new Set();
-      (state.sales || []).forEach(s => { if (s.date && s.date.length >= 7) months.add(s.date.slice(0, 7)); });
-      (state.expenses || []).forEach(x => { if (x.date && x.date.length >= 7) months.add(x.date.slice(0, 7)); });
-      const sorted = [...months].sort().reverse();
-      const monthNames = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
-      el.innerHTML = '<option value="">Semua Waktu</option>' + sorted.map(m => {
-        const [y, mm] = m.split('-');
-        const label = (monthNames[parseInt(mm, 10) - 1] || mm) + ' ' + y;
-        return `<option value="${m}">${label}</option>`;
-      }).join('');
-      el.value = sorted.includes(current) ? current : '';
+      const monthSet = new Set();
+      (state.sales || []).forEach(s => {
+        if (s.date && /^\d{4}-\d{2}/.test(s.date)) monthSet.add(s.date.slice(0, 7));
+      });
+      (state.expenses || []).forEach(x => {
+        if (x.date && /^\d{4}-\d{2}/.test(x.date)) monthSet.add(x.date.slice(0, 7));
+      });
+      const months = [...monthSet].sort((a, b) => b.localeCompare(a));
+      el.innerHTML = '<option value="">Semua Waktu</option>' +
+        months.map(m => `<option value="${m}">${formatMonthLabel(m)}</option>`).join('');
+      el.value = months.includes(current) ? current : '';
     }
 
+    // ==================== RENDER DASHBOARD ====================
     function renderDashboard() {
-      populateDashboardMonthFilter();
-      const monthVal = (document.getElementById('dash-month-filter')?.value || '').trim();
-      const inMonth = (d) => !monthVal || (d || '').slice(0, 7) === monthVal;
-
-      const filteredSales = (state.sales || []).filter(s => inMonth(s.date));
-      const filteredExpenses = (state.expenses || []).filter(x => inMonth(x.date));
+      populateDashMonthDropdown();
+      const selectedMonth = (document.getElementById('dash-month-filter')?.value) || '';
 
       const totalUnits = state.stock.reduce((sum, i) => sum + (Number(i.qty) || 0), 0);
       const totalCapital = state.stock.reduce((sum, i) => sum + (Number(i.qty) || 0) * (Number(i.cost) || 0), 0);
-      const totalRevenue = filteredSales.reduce((sum, s) => sum + (Number(s.qty) || 0) * (Number(s.price) || 0), 0);
-      const totalHppSold = filteredSales.reduce((sum, s) => sum + (Number(s.qty) || 0) * (Number(s.cost) || 0), 0);
-      const grossProfit = totalRevenue - totalHppSold;
-      const totalAdminFee = filteredSales.reduce((sum, s) => sum + (Number(s.adminFee) || 0), 0);
-      const totalOtherFee = filteredSales.reduce((sum, s) => sum + (Number(s.otherFee) || 0), 0);
+
+      const filteredSales = (state.sales || []).filter(s => !selectedMonth || (s.date || '').startsWith(selectedMonth));
+      const filteredExpenses = (state.expenses || []).filter(x => !selectedMonth || (x.date || '').startsWith(selectedMonth));
+
+      let totalRevenue = 0;
+      let totalHpp = 0;
+      let totalAdminFee = 0;
+      let totalOtherFee = 0;
+
+      filteredSales.forEach(s => {
+        const qty = Number(s.qty) || 0;
+        const unitPrice = Number(s.price !== undefined ? s.price : s.unitPrice) || 0;
+        const omzet = s.omzet !== undefined ? Number(s.omzet) : qty * unitPrice;
+        const adminFee = Number(s.adminFee) || 0;
+        const otherFee = Number(s.otherFee) || 0;
+        const hpp = s.hppTotal !== undefined
+          ? Number(s.hppTotal)
+          : (s.costUnit !== undefined
+              ? Number(s.costUnit) * qty
+              : omzet - (Number(s.profit) || 0) - adminFee - otherFee);
+
+        totalRevenue += omzet;
+        totalHpp += hpp;
+        totalAdminFee += adminFee;
+        totalOtherFee += otherFee;
+      });
+
+      const grossProfit = totalRevenue - totalHpp;
       const totalExpenses = filteredExpenses.reduce((sum, x) => sum + (Number(x.amount) || 0), 0);
       const netProfit = grossProfit - totalAdminFee - totalOtherFee - totalExpenses;
 
-      document.getElementById('stat-total-units').textContent = totalUnits;
+      document.getElementById('stat-total-units').textContent = formatRibuan(totalUnits);
       document.getElementById('stat-total-capital').textContent = formatRp(totalCapital);
       document.getElementById('stat-total-revenue').textContent = formatRp(totalRevenue);
       document.getElementById('stat-gross-profit').textContent = formatRp(grossProfit);
       document.getElementById('stat-admin-fee').textContent = formatRp(totalAdminFee);
       document.getElementById('stat-other-fee').textContent = formatRp(totalOtherFee);
       document.getElementById('stat-total-expenses').textContent = formatRp(totalExpenses);
-      document.getElementById('stat-total-profit').textContent = formatRp(netProfit);
+      const netEl = document.getElementById('stat-total-profit');
+      netEl.textContent = formatRp(netProfit);
+      netEl.className = 'text-xl sm:text-2xl font-extrabold mt-2 ' + (netProfit < 0 ? 'text-rose-600' : 'text-emerald-600');
 
       const lowStock = state.stock.filter(i => (Number(i.qty) || 0) < 5);
-      const countBadge = document.getElementById('low-stock-count-badge');
-      if (countBadge) countBadge.textContent = lowStock.length + ' SKU';
+      const badgeEl = document.getElementById('low-stock-count-badge');
+      if (badgeEl) badgeEl.textContent = `${lowStock.length} SKU`;
 
       const listEl = document.getElementById('low-stock-list');
       if (!listEl) return;
       if (lowStock.length === 0) {
-        listEl.innerHTML = '<p class="text-slate-400 text-xs">Semua stok aman (&ge; 5 pcs).</p>';
+        listEl.innerHTML = '<p class="text-slate-400 text-xs sm:text-sm">Semua stok aman (&ge; 5 pcs).</p>';
       } else {
-        listEl.innerHTML = lowStock.map(i => `
-          <div class="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-rose-50/60 border border-rose-100">
-            <div class="font-bold text-slate-900 text-xs sm:text-sm">${i.sku} &mdash; ${i.name}</div>
-            <div class="text-xs font-extrabold text-rose-600 whitespace-nowrap">Sisa: ${i.qty}</div>
-          </div>`).join('');
+        listEl.innerHTML = lowStock.map(i => {
+          const qty = Number(i.qty) || 0;
+          const sisaClass = qty === 0 ? 'text-rose-700' : 'text-rose-600';
+          return `<div class="flex items-center justify-between gap-2 bg-rose-50/70 border border-rose-100 rounded-xl px-4 py-2.5">
+            <div class="font-semibold text-slate-900 text-xs sm:text-sm truncate">${escapeHtml(i.sku)} &mdash; ${escapeHtml(i.name)}</div>
+            <span class="whitespace-nowrap font-bold text-xs sm:text-sm ${sisaClass}">${qty === 0 ? 'Habis (0)' : 'Sisa: ' + qty}</span>
+          </div>`;
+        }).join('');
       }
     }
 
-    // ==================== STOK & INPUT ====================
-    function upsertStockItem(entry) {
-      const sku = (entry.sku || '').toString().trim().toUpperCase();
+    // ==================== STOK & INPUT (SKU) ====================
+    function mergeOrAddStockItem(entry) {
+      const sku = String(entry.sku || '').trim().toUpperCase();
       if (!sku) return 'skipped';
-      const name = (entry.name || sku).toString().trim();
-      const source = (entry.source || 'LOKAL').toString().trim().toUpperCase() || 'LOKAL';
-      const supplier = (entry.supplier || '').toString().trim();
-      const date = (entry.date || new Date().toISOString().slice(0, 10)).toString().trim();
-      const qty = Math.max(0, Number(entry.qty) || 0);
-      const cost = Math.max(0, Number(entry.cost) || 0);
-
+      const addQty = Math.max(0, Math.round(Number(entry.qty) || 0));
+      const newCost = Math.max(0, Math.round(Number(entry.cost) || 0));
       const existing = state.stock.find(i => (i.sku || '').toUpperCase() === sku);
+
       if (existing) {
         const oldQty = Math.max(0, Number(existing.qty) || 0);
         const oldCost = Math.max(0, Number(existing.cost) || 0);
-        const newQty = oldQty + qty;
-        if (newQty > 0 && oldCost !== cost) {
-          existing.cost = Math.round(((oldQty * oldCost) + (qty * cost)) / newQty);
-        } else if (oldQty === 0 && qty > 0) {
-          existing.cost = cost;
+        const totalQty = oldQty + addQty;
+        if (totalQty > 0 && newCost !== oldCost) {
+          // Hitung HPP rata-rata tertimbang saat harga modal berbeda
+          existing.cost = Math.round((oldQty * oldCost + addQty * newCost) / totalQty);
+        } else if (totalQty > 0 && oldQty === 0) {
+          existing.cost = newCost;
         }
-        existing.qty = newQty;
-        if (name) existing.name = name;
-        if (source) existing.source = source;
-        if (supplier) existing.supplier = supplier;
-        if (date) existing.date = date;
+        existing.qty = totalQty;
+        if (entry.name) existing.name = String(entry.name).trim();
+        if (entry.source) existing.source = String(entry.source).trim().toUpperCase();
+        if (entry.supplier) existing.supplier = String(entry.supplier).trim();
+        if (entry.date) existing.date = entry.date;
+
+        if (!existing.manualPrice && !existing.isCustomMargin) {
+          existing.margin = getDefaultMargin(existing.cost);
+        }
+        existing.margin = calcPricing(existing).margin;
         return 'merged';
       }
 
-      state.stock.unshift({
-        id: 'sku-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
-        sku, name, source, supplier, date, qty, cost,
+      const item = normalizeStockItem({
+        id: 'sku-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        sku,
+        name: entry.name || sku,
+        source: entry.source || 'LOKAL',
+        supplier: entry.supplier || '',
+        date: entry.date || getTodayLocal(),
+        qty: addQty,
+        cost: newCost,
         adminPct: 11,
         otherType: 'rp',
         otherVal: 0,
-        margin: getDefaultMargin(cost)
+        margin: getDefaultMargin(newCost),
+        manualPrice: null,
+        isCustomMargin: false
       });
+      item.margin = calcPricing(item).margin;
+      state.stock.unshift(item);
       return 'added';
     }
 
@@ -839,133 +1093,37 @@
       const name = document.getElementById('stock-name').value.trim();
       const source = document.getElementById('stock-source').value;
       const supplier = document.getElementById('stock-supplier').value.trim();
-      const date = document.getElementById('stock-date').value || new Date().toISOString().slice(0, 10);
-      const qty = Math.max(0, Number(document.getElementById('stock-qty').value) || 0);
-      const cost = Math.max(0, parseAngka(document.getElementById('stock-cost').value));
+      const date = document.getElementById('stock-date').value || getTodayLocal();
+      const qty = Math.max(0, Math.round(Number(document.getElementById('stock-qty').value) || 0));
+      const cost = Math.max(0, parseRibuan(document.getElementById('stock-cost').value));
 
-      const action = upsertStockItem({ sku, name, source, supplier, date, qty, cost });
-
+      const result = mergeOrAddStockItem({ sku, name, source, supplier, date, qty, cost });
       e.target.reset();
       document.getElementById('stock-qty').value = 1;
+      document.getElementById('stock-date').value = getTodayLocal();
       persistState(true);
       renderAll();
-      if (action === 'merged') {
-        showToast(`SKU ${sku} sudah ada: stok ditambahkan & harga modal dirata-rata.`);
-      } else {
-        showToast(`SKU ${sku} berhasil ditambahkan.`);
-      }
+      showToast(result === 'merged'
+        ? `SKU ${sku} diperbarui (stok ditambah & HPP dirata-rata).`
+        : `SKU ${sku} berhasil ditambahkan.`);
     }
 
-    function csvEscape(val) {
-      const s = (val === undefined || val === null) ? '' : String(val);
-      return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-    }
-
-    function parseCSVLine(line) {
-      const result = [];
-      let current = '';
-      let inQuotes = false;
-      for (let i = 0; i < line.length; i++) {
-        const ch = line[i];
-        if (inQuotes) {
-          if (ch === '"' && line[i + 1] === '"') {
-            current += '"';
-            i++;
-          } else if (ch === '"') {
-            inQuotes = false;
-          } else {
-            current += ch;
-          }
-        } else {
-          if (ch === '"') {
-            inQuotes = true;
-          } else if (ch === ',') {
-            result.push(current.trim());
-            current = '';
-          } else {
-            current += ch;
-          }
+    function updateStockInline(id, field, value) {
+      const item = state.stock.find(i => i.id === id);
+      if (!item) return;
+      if (field === 'qty') {
+        item.qty = Math.max(0, Math.round(Number(value) || 0));
+      } else if (field === 'cost') {
+        const newCost = Math.max(0, parseRibuan(value));
+        item.cost = newCost;
+        if (!item.manualPrice && !item.isCustomMargin) {
+          item.margin = getDefaultMargin(newCost);
         }
+        item.margin = calcPricing(item).margin;
       }
-      result.push(current.trim());
-      return result;
-    }
-
-    function downloadStockTemplateCSV() {
-      const rows = [
-        ['SKU', 'Nama Barang', 'Sumber', 'Supplier', 'Tanggal', 'Qty', 'Modal'],
-        ['PSUDEL002', 'PSU DELL 24PIN MT', 'IMPOR', 'TAOBAO', new Date().toISOString().slice(0, 10), '2', '360000'],
-        ['RAMDDR001', 'RAM DDR4 8GB PC2666', 'LOKAL', 'DISTRIBUTOR', new Date().toISOString().slice(0, 10), '5', '185000']
-      ];
-      const csv = rows.map(r => r.map(csvEscape).join(',')).join('\n');
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'template-import-stok-2ndpc.csv';
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      showToast('Template CSV berhasil diunduh.');
-    }
-
-    function exportStockCSV() {
-      const header = ['SKU', 'Nama Barang', 'Sumber', 'Supplier', 'Tanggal', 'Qty', 'Modal'];
-      const lines = [header.join(',')];
-      state.stock.forEach(i => {
-        lines.push([i.sku, i.name, i.source || 'LOKAL', i.supplier || '', i.date || '', i.qty || 0, i.cost || 0].map(csvEscape).join(','));
-      });
-      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `stok-2ndpc-${new Date().toISOString().slice(0, 10)}.csv`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      showToast('Data stok berhasil di-export ke CSV.');
-    }
-
-    function importStockCSV(e) {
-      const file = e.target.files && e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = function(evt) {
-        try {
-          const text = (evt.target.result || '').replace(/^\uFEFF/, '');
-          const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
-          if (lines.length < 2) {
-            showToast('File CSV kosong atau tidak memiliki data.');
-            return;
-          }
-          let added = 0, merged = 0;
-          for (let idx = 1; idx < lines.length; idx++) {
-            const cols = parseCSVLine(lines[idx]);
-            if (cols.length < 2 || !cols[0]) continue;
-            const res = upsertStockItem({
-              sku: cols[0],
-              name: cols[1] || cols[0],
-              source: cols[2] || 'LOKAL',
-              supplier: cols[3] || '',
-              date: cols[4] || new Date().toISOString().slice(0, 10),
-              qty: Number((cols[5] || '0').replace(/[^0-9.-]/g, '')) || 0,
-              cost: Number((cols[6] || '0').replace(/[^0-9.-]/g, '')) || 0
-            });
-            if (res === 'added') added++;
-            if (res === 'merged') merged++;
-          }
-          persistState(true);
-          renderAll();
-          showToast(`Import selesai: ${added} baru, ${merged} digabung & dirata-rata.`);
-        } catch (err) {
-          showToast('Gagal membaca file CSV.');
-        } finally {
-          e.target.value = '';
-        }
-      };
-      reader.readAsText(file);
+      persistState(true);
+      renderAll();
+      showToast(`Stok ${item.sku} diperbarui.`);
     }
 
     function deleteStockItem(id) {
@@ -975,40 +1133,11 @@
       showToast('SKU dihapus.');
     }
 
-    // Perbarui nilai Qty atau Modal Murni (HPP) secara langsung dari tabel stok
-    function updateStockItem(id, field, value) {
-      try {
-        const item = state.stock.find(i => i.id === id);
-        if (!item) return;
-
-        if (field === 'qty') {
-          // Pastikan qty selalu berupa bilangan bulat minimal 0
-          const newQty = Math.max(0, Math.floor(Number(value) || 0));
-          item.qty = newQty;
-          persistState(true);
-          renderAll();
-          showToast(`Qty ${item.sku} diperbarui menjadi ${newQty} pcs.`);
-        } else if (field === 'cost') {
-          // Parse nominal HPP dari format ribuan (titik) lalu perbarui margin sesungguhnya
-          const newCost = Math.max(0, parseAngka(value));
-          item.cost = newCost;
-          const p = calcPricing(item);
-          item.margin = p.margin;
-          persistState(true);
-          renderAll();
-          showToast(`HPP ${item.sku} diperbarui menjadi ${formatRp(newCost)}.`);
-        }
-      } catch (err) {
-        console.warn('Gagal memperbarui data stok:', err);
-        showToast('Gagal memperbarui data stok.');
-      }
-    }
-
     function renderStockTable() {
-      const q = (document.getElementById('stock-search').value || '').toLowerCase();
-      const cat = document.getElementById('stock-category-filter').value || 'ALL';
+      const q = (document.getElementById('stock-search')?.value || '').toLowerCase();
+      const cat = document.getElementById('stock-category-filter')?.value || 'ALL';
       const rows = state.stock.filter(i => {
-        const matchQ = i.sku.toLowerCase().includes(q) || i.name.toLowerCase().includes(q);
+        const matchQ = (i.sku || '').toLowerCase().includes(q) || (i.name || '').toLowerCase().includes(q);
         const matchCat = cat === 'ALL' || getCategory(i.sku) === cat;
         return matchQ && matchCat;
       });
@@ -1020,248 +1149,422 @@
       }
       tbody.innerHTML = rows.map(i => {
         const qty = Number(i.qty) || 0;
+        const safeId = escapeHtml(i.id);
         const qtyBadge = qty === 0
-          ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-100 text-rose-700 whitespace-nowrap">Habis</span>'
+          ? '<span class="inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-100 text-rose-700">Habis</span>'
           : (qty < 5
-              ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800 whitespace-nowrap">Stok Terbatas</span>'
+              ? '<span class="inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800">Stok Terbatas</span>'
               : '');
         return `<tr class="hover:bg-slate-50">
-          <td class="px-4 py-3 font-mono font-bold text-slate-900">${i.sku}</td>
-          <td class="px-4 py-3">${i.name}</td>
-          <td class="px-4 py-3 text-xs text-slate-600"><span class="font-semibold">${i.source || '-'}</span>${i.supplier ? ' • ' + i.supplier : ''}</td>
-          <td class="px-4 py-3 text-xs text-slate-500">${i.date || '-'}</td>
-          <td class="px-4 py-3 text-center">
-            <div class="inline-flex flex-col items-center gap-1">
-              <input
-                type="number"
-                min="0"
-                step="1"
-                value="${qty}"
-                title="Edit Qty langsung lalu tekan Enter"
-                onkeydown="if(event.key==='Enter') this.blur();"
-                onchange="updateStockItem('${i.id}', 'qty', this.value)"
-                class="w-16 text-center font-semibold bg-white border border-slate-300 hover:border-slate-400 rounded-lg px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-slate-900"
-              />
+          <td class="px-4 py-3 font-mono font-bold text-slate-900 whitespace-nowrap">${escapeHtml(i.sku)}</td>
+          <td class="px-4 py-3 min-w-[180px]">${escapeHtml(i.name)}</td>
+          <td class="px-4 py-3 text-xs text-slate-600 whitespace-nowrap"><span class="font-semibold">${escapeHtml(i.source || '-')}</span>${i.supplier ? ' • ' + escapeHtml(i.supplier) : ''}</td>
+          <td class="px-4 py-3 text-xs text-slate-500 whitespace-nowrap">${escapeHtml(i.date || '-')}</td>
+          <td class="px-4 py-3 text-center align-top">
+            <div class="inline-flex flex-col items-center">
+              <input type="number" min="0" value="${qty}" onchange="updateStockInline('${safeId}', 'qty', this.value)" class="w-16 text-center font-semibold border border-slate-300 rounded-lg px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-slate-900" />
               ${qtyBadge}
             </div>
           </td>
           <td class="px-4 py-3 text-right">
-            <div class="inline-flex items-center gap-1">
-              <span class="text-xs font-medium text-slate-400">Rp</span>
-              <input
-                type="text"
-                inputmode="numeric"
-                value="${formatRibuan(i.cost)}"
-                title="Edit HPP langsung lalu tekan Enter"
-                oninput="formatInputRibuan(this)"
-                onkeydown="if(event.key==='Enter') this.blur();"
-                onchange="updateStockItem('${i.id}', 'cost', this.value)"
-                class="w-28 text-right font-semibold bg-white border border-slate-300 hover:border-slate-400 rounded-lg px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-slate-900"
-              />
-            </div>
+            <input type="text" inputmode="numeric" value="${formatRibuan(i.cost)}" oninput="formatInputRibuan(this)" onchange="updateStockInline('${safeId}', 'cost', this.value)" class="w-28 text-right font-semibold border border-slate-300 rounded-lg px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-slate-900" />
           </td>
-          <td class="px-4 py-3 text-center">
-            <button onclick="deleteStockItem('${i.id}')" class="text-xs text-rose-600 hover:underline cursor-pointer">Hapus</button>
+          <td class="px-4 py-3 text-center whitespace-nowrap">
+            <button onclick="deleteStockItem('${safeId}')" class="text-xs text-rose-600 hover:underline cursor-pointer">Hapus</button>
           </td>
         </tr>`;
       }).join('');
     }
 
+    function downloadStockTemplateCSV() {
+      const csv = [
+        'SKU,Nama Barang,Sumber,Supplier,Tanggal,Qty,Modal Murni (HPP)',
+        'PSUDEL002,PSU DELL 300W SFF,IMPOR,TAOBAO,' + getTodayLocal() + ',5,320000'
+      ].join('\n');
+      triggerDownloadCSV('template-import-stok-2ndpc.csv', csv);
+      showToast('Template CSV stok berhasil diunduh.');
+    }
+
+    function exportStockCSV() {
+      const header = 'SKU,Nama Barang,Sumber,Supplier,Tanggal,Qty,Modal Murni (HPP)';
+      const lines = state.stock.map(i => [
+        csvEscape(i.sku),
+        csvEscape(i.name),
+        csvEscape(i.source || 'LOKAL'),
+        csvEscape(i.supplier || ''),
+        csvEscape(i.date || ''),
+        Number(i.qty) || 0,
+        Math.round(Number(i.cost) || 0)
+      ].join(','));
+      triggerDownloadCSV(`stok-2ndpc-${getTodayLocal()}.csv`, [header, ...lines].join('\n'));
+      showToast('Data stok berhasil diexport ke CSV.');
+    }
+
+    function importStockCSV(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        try {
+          const rows = parseCsvRows(evt.target.result);
+          if (rows.length < 2) {
+            showToast('File CSV kosong atau tidak memiliki data.');
+            return;
+          }
+          let added = 0;
+          let merged = 0;
+          let skipped = 0;
+          for (let i = 1; i < rows.length; i++) {
+            const cols = rows[i];
+            const sku = (cols[0] || '').trim().toUpperCase();
+            if (!sku) { skipped++; continue; }
+            const name = (cols[1] || sku).trim();
+            const source = (cols[2] || 'LOKAL').trim().toUpperCase();
+            const supplier = (cols[3] || '').trim();
+            const date = (cols[4] || getTodayLocal()).trim();
+            const qtyRaw = parseCsvNumber(cols[5]);
+            const costRaw = parseCsvNumber(cols[6]);
+            const qty = !isNaN(qtyRaw) && qtyRaw >= 0 ? Math.round(qtyRaw) : 0;
+            const cost = !isNaN(costRaw) && costRaw >= 0 ? Math.round(costRaw) : 0;
+            const res = mergeOrAddStockItem({ sku, name, source, supplier, date, qty, cost });
+            if (res === 'added') added++;
+            else if (res === 'merged') merged++;
+            else skipped++;
+          }
+          persistState(true);
+          renderAll();
+          showToast(`Import stok selesai: ${added} SKU baru, ${merged} digabung${skipped ? ', ' + skipped + ' dilewati' : ''}.`);
+        } catch (err) {
+          showToast('Gagal membaca file CSV stok.');
+        } finally {
+          e.target.value = '';
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // ==================== HARGA JUAL ====================
+    function onGlobalOtherValInput(el) {
+      const type = document.getElementById('global-other-type')?.value || 'rp';
+      if (type === 'rp') formatInputRibuan(el);
+    }
+
+    function onGlobalOtherTypeChange() {
+      const valEl = document.getElementById('global-other-val');
+      const type = document.getElementById('global-other-type')?.value || 'rp';
+      if (!valEl) return;
+      if (type === 'pct') {
+        const cur = parseDecimal(valEl.value);
+        valEl.value = cur > 99 ? '0' : String(cur);
+      } else {
+        const cur = parseRibuan(valEl.value);
+        valEl.value = cur ? formatRibuan(cur) : '0';
+      }
+    }
+
+    function applyGlobalFees() {
+      const rawAdmin = parseDecimal(document.getElementById('global-admin-pct')?.value);
+      const adminPct = Math.max(0, Math.min(99, rawAdmin));
+      const otherType = document.getElementById('global-other-type')?.value === 'pct' ? 'pct' : 'rp';
+      const rawOtherStr = document.getElementById('global-other-val')?.value || '0';
+      const otherVal = otherType === 'rp' ? Math.max(0, parseRibuan(rawOtherStr)) : Math.max(0, parseDecimal(rawOtherStr));
+
+      if (otherType === 'pct' && adminPct + otherVal >= 100) {
+        return showToast('Total Admin (%) + Biaya Lain (%) harus kurang dari 100%.');
+      }
+
+      state.stock.forEach(i => {
+        i.adminPct = adminPct;
+        i.otherType = otherType;
+        i.otherVal = otherVal;
+        // Sesuaikan margin sesungguhnya mengikuti biaya baru (baik auto-bulat 5rb maupun manual price)
+        i.margin = calcPricing(i).margin;
+      });
+      persistState(true);
+      renderAll();
+      showToast('Biaya global diterapkan ke semua SKU & margin disesuaikan.');
+    }
+
+    function resetAllPricingToDefault() {
+      state.stock.forEach(i => {
+        i.adminPct = 11;
+        i.otherType = 'rp';
+        i.otherVal = 0;
+        i.manualPrice = null;
+        i.isCustomMargin = false;
+        i.margin = getDefaultMargin(i.cost);
+        i.margin = calcPricing(i).margin;
+      });
+      const ga = document.getElementById('global-admin-pct');
+      const gv = document.getElementById('global-other-val');
+      const gt = document.getElementById('global-other-type');
+      if (ga) ga.value = '11';
+      if (gv) gv.value = '0';
+      if (gt) gt.value = 'rp';
+
+      persistState(true);
+      renderAll();
+      showToast('Semua harga jual direset ke default (bulat atas Rp5.000).');
+    }
+
+    function updateItemPricing(id, field, value) {
+      const item = state.stock.find(i => i.id === id);
+      if (!item) return;
+
+      if (field === 'adminPct') {
+        const val = Math.max(0, Math.min(99, parseDecimal(value)));
+        if (item.otherType === 'pct' && val + (Number(item.otherVal) || 0) >= 100) {
+          showToast('Total Admin (%) + Biaya Lain (%) tidak boleh >= 100%.');
+          renderPricingTable();
+          return;
+        }
+        item.adminPct = val;
+        item.margin = calcPricing(item).margin;
+      } else if (field === 'otherType') {
+        const nextType = value === 'pct' ? 'pct' : 'rp';
+        if (nextType !== item.otherType) {
+          item.otherType = nextType;
+          // Reset ke 0 saat beralih Rp <-> % agar tidak terjadi angka tidak masuk akal (cth: Rp15.000 jadi 15.000%)
+          if (nextType === 'pct' && Number(item.otherVal) > 99) {
+            item.otherVal = 0;
+          } else if (nextType === 'pct' && (Number(item.adminPct) || 0) + (Number(item.otherVal) || 0) >= 100) {
+            item.otherVal = 0;
+          }
+        }
+        item.margin = calcPricing(item).margin;
+      } else if (field === 'otherVal') {
+        if (item.otherType === 'rp') {
+          item.otherVal = Math.max(0, parseRibuan(value));
+        } else {
+          const val = Math.max(0, parseDecimal(value));
+          if ((Number(item.adminPct) || 0) + val >= 100) {
+            showToast('Total Admin (%) + Biaya Lain (%) tidak boleh >= 100%.');
+            renderPricingTable();
+            return;
+          }
+          item.otherVal = val;
+        }
+        item.margin = calcPricing(item).margin;
+      } else if (field === 'margin') {
+        // Edit margin manual: kembali ke mode auto-rounding Rp5.000 lalu sesuaikan margin ke nilai sesungguhnya
+        item.manualPrice = null;
+        item.isCustomMargin = true;
+        item.margin = Math.max(0, parseRibuan(value));
+        item.margin = calcPricing(item).margin;
+      } else if (field === 'manualPrice') {
+        const parsedPrice = parseRibuan(value);
+        if (parsedPrice > 0) {
+          item.manualPrice = Math.round(parsedPrice);
+          item.isCustomMargin = true;
+          item.margin = calcPricing(item).margin;
+        } else {
+          item.manualPrice = null;
+          item.margin = calcPricing(item).margin;
+        }
+      }
+
+      persistState(true);
+      renderAll();
+      showToast(`Harga ${item.sku} diperbarui & margin disesuaikan.`);
+    }
+
+    function resetItemManualPrice(id) {
+      const item = state.stock.find(i => i.id === id);
+      if (!item) return;
+      item.manualPrice = null;
+      item.isCustomMargin = false;
+      item.margin = getDefaultMargin(item.cost);
+      item.margin = calcPricing(item).margin;
+      persistState(true);
+      renderAll();
+      showToast(`Harga ${item.sku} dikembalikan ke otomatis (bulat Rp5.000).`);
+    }
+
     function renderPricingTable() {
-      const qEl = document.getElementById('pricing-search');
-      const catEl = document.getElementById('pricing-category-filter');
-      const q = ((qEl && qEl.value) || '').toLowerCase();
-      const cat = (catEl && catEl.value) || 'ALL';
+      const q = (document.getElementById('pricing-search')?.value || '').toLowerCase();
+      const cat = document.getElementById('pricing-category-filter')?.value || 'ALL';
       const rows = state.stock.filter(i => {
-        const matchQ = i.sku.toLowerCase().includes(q) || i.name.toLowerCase().includes(q);
+        const matchQ = (i.sku || '').toLowerCase().includes(q) || (i.name || '').toLowerCase().includes(q);
         const matchCat = cat === 'ALL' || getCategory(i.sku) === cat;
         return matchQ && matchCat;
       });
       const tbody = document.getElementById('pricing-table-body');
       if (!tbody) return;
       if (rows.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="7" class="px-4 py-8 text-center text-slate-400">Belum ada data stok.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400">Belum ada data stok.</td></tr>';
         return;
       }
       tbody.innerHTML = rows.map(i => {
         const p = calcPricing(i);
+        const safeId = escapeHtml(i.id);
         const otherDisplay = p.otherType === 'rp' ? formatRibuan(p.otherVal) : p.otherVal;
+        const otherDesc = p.otherCost > 0
+          ? ` + Lain ${p.otherType === 'pct' ? p.otherVal + '%' : formatRp(p.otherVal)}`
+          : '';
+        const modeTag = p.isManual
+          ? `<div class="mt-0.5 text-[10px] text-amber-700 font-semibold">Manual &middot; <button type="button" onclick="resetItemManualPrice('${safeId}')" class="text-indigo-600 hover:underline cursor-pointer">Auto</button></div>`
+          : `<div class="mt-0.5 text-[10px] text-slate-400">Auto (bulat 5rb)</div>`;
         return `<tr class="hover:bg-slate-50">
-          <td class="px-4 py-3 font-mono font-bold text-slate-900">${i.sku}</td>
-          <td class="px-4 py-3">${i.name}</td>
-          <td class="px-4 py-3 text-right font-semibold">${formatRp(p.cost)}</td>
+          <td class="px-4 py-3 font-mono font-bold text-slate-900 whitespace-nowrap">${escapeHtml(i.sku)}</td>
+          <td class="px-4 py-3 min-w-[160px]">${escapeHtml(i.name)}</td>
+          <td class="px-4 py-3 text-right font-semibold whitespace-nowrap">${formatRp(p.cost)}</td>
           <td class="px-4 py-3 text-center">
-            <input type="number" step="0.1" min="0" max="99" value="${p.adminPct}" onchange="updateItemPricing('${i.id}', 'adminPct', this.value)" class="w-16 text-center border border-slate-300 rounded-lg px-2 py-1 text-xs" />
+            <input type="number" step="0.1" min="0" max="99" value="${p.adminPct}" onchange="updateItemPricing('${safeId}', 'adminPct', this.value)" class="w-16 text-center border border-slate-300 rounded-lg px-2 py-1 text-xs" />
           </td>
-          <td class="px-4 py-3 text-center">
+          <td class="px-4 py-3 text-center whitespace-nowrap">
             <div class="inline-flex items-center">
-              <input type="text" inputmode="decimal" value="${otherDisplay}" oninput="${p.otherType === 'rp' ? 'formatInputRibuan(this)' : ''}" onchange="updateItemPricing('${i.id}', 'otherVal', this.value)" class="w-24 text-right border border-slate-300 rounded-l-lg px-2 py-1 text-xs" />
-              <select onchange="updateItemPricing('${i.id}', 'otherType', this.value)" class="border border-l-0 border-slate-300 rounded-r-lg px-1 py-1 text-xs bg-slate-50">
+              <input type="text" inputmode="decimal" value="${otherDisplay}" oninput="${p.otherType === 'rp' ? 'formatInputRibuan(this)' : ''}" onchange="updateItemPricing('${safeId}', 'otherVal', this.value)" class="w-24 text-right border border-slate-300 rounded-l-lg px-2 py-1 text-xs" />
+              <select onchange="updateItemPricing('${safeId}', 'otherType', this.value)" class="border border-l-0 border-slate-300 rounded-r-lg px-1 py-1 text-xs bg-slate-50">
                 <option value="rp" ${p.otherType === 'rp' ? 'selected' : ''}>Rp</option>
                 <option value="pct" ${p.otherType === 'pct' ? 'selected' : ''}>%</option>
               </select>
             </div>
           </td>
           <td class="px-4 py-3 text-center">
-            <input type="text" inputmode="numeric" value="${formatRibuan(p.margin)}" oninput="formatInputRibuan(this)" onchange="updateItemPricing('${i.id}', 'margin', this.value)" class="w-28 text-right border border-slate-300 rounded-lg px-2 py-1 text-xs font-semibold" />
+            <input type="text" inputmode="numeric" value="${formatRibuan(p.margin)}" oninput="formatInputRibuan(this)" onchange="updateItemPricing('${safeId}', 'margin', this.value)" class="w-28 text-right border border-slate-300 rounded-lg px-2 py-1 text-xs font-semibold ${p.margin < 0 ? 'text-rose-600' : 'text-slate-900'}" />
           </td>
-          <td class="px-4 py-3 text-right">
-            <input type="text" inputmode="numeric" value="${formatRibuan(p.generalPrice)}" oninput="formatInputRibuan(this)" onchange="updateItemPricing('${i.id}', 'manualPrice', this.value)" class="w-32 text-right font-extrabold text-emerald-700 border border-emerald-300 bg-emerald-50/40 rounded-lg px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <td class="px-4 py-3 text-right whitespace-nowrap">
+            <input type="text" inputmode="numeric" value="${formatRibuan(p.generalPrice)}" oninput="formatInputRibuan(this)" onchange="updateItemPricing('${safeId}', 'manualPrice', this.value)" class="w-32 text-right font-extrabold text-emerald-700 border border-emerald-300 bg-emerald-50/40 rounded-lg px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            ${modeTag}
+          </td>
+          <td class="px-4 py-3 text-right whitespace-nowrap">
+            <div class="font-bold text-blue-700">${formatRp(p.resellerPrice)}</div>
+            <div class="text-[10px] text-slate-400">-${p.adminPct}%${otherDesc} (${formatRp(p.totalDiscount)})</div>
           </td>
         </tr>`;
       }).join('');
     }
 
-    function updateItemPricing(id, field, value) {
-      const item = state.stock.find(i => i.id === id);
-      if (!item) return;
-      if (field === 'otherType') {
-        item.otherType = value === 'pct' ? 'pct' : 'rp';
-      } else if (field === 'manualPrice') {
-        const num = Math.max(0, parseAngka(value));
-        item.manualPrice = num;
-        const p = calcPricing(item);
-        item.margin = p.margin;
-      } else if (field === 'margin') {
-        item.margin = Math.max(0, parseAngka(value));
-        // Reset harga manual agar dihitung ulang & dibulatkan ke atas Rp5.000
-        delete item.manualPrice;
-        const p = calcPricing(item);
-        item.margin = p.margin;
-      } else if (field === 'otherVal') {
-        item.otherVal = item.otherType === 'pct'
-          ? Math.max(0, Number(String(value).replace(',', '.')) || 0)
-          : Math.max(0, parseAngka(value));
-        const p = calcPricing(item);
-        item.margin = p.margin;
-      } else {
-        item[field] = Math.max(0, Number(value) || 0);
-        const p = calcPricing(item);
-        item.margin = p.margin;
-      }
-      persistState(true);
-      renderAll();
-      showToast(`Harga ${item.sku} diperbarui & margin disesuaikan.`);
-    }
-
-    function applyGlobalFees() {
-      const adminPct = Math.max(0, Math.min(99, Number(document.getElementById('global-admin-pct')?.value) || 11));
-      const otherType = document.getElementById('global-other-type')?.value || 'rp';
-      const rawOther = document.getElementById('global-other-val')?.value || '0';
-      const otherVal = otherType === 'pct'
-        ? Math.max(0, Number(String(rawOther).replace(',', '.')) || 0)
-        : Math.max(0, parseAngka(rawOther));
-      state.stock.forEach(i => {
-        i.adminPct = adminPct;
-        i.otherVal = otherVal;
-        i.otherType = otherType;
-        const p = calcPricing(i);
-        i.margin = p.margin;
-      });
-      persistState(true);
-      renderAll();
-      showToast('Biaya global diterapkan ke semua SKU.');
-    }
-
-    function resetAllPricingToDefault() {
-      state.stock.forEach(i => {
-        i.adminPct = 11;
-        i.otherVal = 0;
-        i.otherType = 'rp';
-        delete i.manualPrice;
-        i.margin = getDefaultMargin(i.cost);
-        const p = calcPricing(i);
-        i.margin = p.margin;
-      });
-      persistState(true);
-      renderAll();
-      showToast('Semua harga jual direset ke default.');
-    }
-
+    // ==================== PENJUALAN ====================
     function populateSaleSkuDropdown() {
       const el = document.getElementById('sale-sku');
       if (!el) return;
       const current = el.value || '';
       el.innerHTML = '<option value="">Pilih SKU</option>' + state.stock.map(i =>
-        `<option value="${i.id}">${i.sku} — ${i.name} (Stok: ${i.qty})</option>`
+        `<option value="${escapeHtml(i.id)}">${escapeHtml(i.sku)} — ${escapeHtml(i.name)} (Stok: ${i.qty})</option>`
       ).join('');
-      if (state.stock.some(i => i.id === current)) el.value = current;
+      if (state.stock.some(i => i.id === current)) {
+        el.value = current;
+      }
+    }
+
+    function recalcSaleFeesFromCurrent() {
+      const itemId = document.getElementById('sale-sku')?.value;
+      const item = state.stock.find(i => i.id === itemId);
+      const qty = Math.max(1, Math.round(Number(document.getElementById('sale-qty')?.value) || 1));
+      const priceType = document.getElementById('sale-price-type')?.value || 'general';
+      const unitPrice = parseRibuan(document.getElementById('sale-price')?.value);
+      const adminEl = document.getElementById('sale-admin-fee');
+      const otherEl = document.getElementById('sale-other-fee');
+
+      if (!item) {
+        if (adminEl) adminEl.value = '0';
+        if (otherEl) otherEl.value = '0';
+        return;
+      }
+      const { adminFee, otherFee } = calcSaleFeesForItem(item, unitPrice, qty, priceType);
+      if (adminEl) adminEl.value = formatRibuan(adminFee);
+      if (otherEl) otherEl.value = formatRibuan(otherFee);
     }
 
     function onSaleSkuChange() {
-      const id = document.getElementById('sale-sku')?.value;
-      const item = state.stock.find(i => i.id === id);
+      const itemId = document.getElementById('sale-sku')?.value;
+      const item = state.stock.find(i => i.id === itemId);
       const priceType = document.getElementById('sale-price-type')?.value || 'general';
-      const qty = Math.max(1, Number(document.getElementById('sale-qty')?.value) || 1);
+      const priceEl = document.getElementById('sale-price');
+      saleFeesManual = false;
+
       if (!item) {
+        if (priceEl) priceEl.value = '';
+        recalcSaleFeesFromCurrent();
         updateSalePreview();
         return;
       }
+
       const p = calcPricing(item);
       const unitPrice = priceType === 'reseller' ? p.resellerPrice : p.generalPrice;
-      const adminFeeUnit = priceType === 'reseller' ? 0 : Math.round(unitPrice * (p.adminPct / 100));
-      const otherFeeUnit = p.otherCost;
-
-      const priceEl = document.getElementById('sale-price');
-      const adminEl = document.getElementById('sale-admin-fee');
-      const otherEl = document.getElementById('sale-other-fee');
       if (priceEl) priceEl.value = formatRibuan(unitPrice);
-      if (adminEl) adminEl.value = formatRibuan(adminFeeUnit * qty);
-      if (otherEl) otherEl.value = formatRibuan(otherFeeUnit * qty);
+      recalcSaleFeesFromCurrent();
+      updateSalePreview();
+    }
+
+    function onSaleQtyOrPriceChange() {
+      if (!saleFeesManual) {
+        recalcSaleFeesFromCurrent();
+      }
+      updateSalePreview();
+    }
+
+    function onSaleFeeManualInput() {
+      saleFeesManual = true;
       updateSalePreview();
     }
 
     function updateSalePreview() {
-      const id = document.getElementById('sale-sku')?.value;
-      const item = state.stock.find(i => i.id === id);
-      const qty = Math.max(1, Number(document.getElementById('sale-qty')?.value) || 1);
-      const price = Math.max(0, parseAngka(document.getElementById('sale-price')?.value));
-      const adminFee = Math.max(0, parseAngka(document.getElementById('sale-admin-fee')?.value));
-      const otherFee = Math.max(0, parseAngka(document.getElementById('sale-other-fee')?.value));
-      const omzet = qty * price;
-      const hpp = item ? qty * (Number(item.cost) || 0) : 0;
-      const fees = adminFee + otherFee;
-      const profit = omzet - hpp - fees;
+      const itemId = document.getElementById('sale-sku')?.value;
+      const item = state.stock.find(i => i.id === itemId);
+      const qty = Math.max(0, Math.round(Number(document.getElementById('sale-qty')?.value) || 0));
+      const unitPrice = parseRibuan(document.getElementById('sale-price')?.value);
+      const adminFee = parseRibuan(document.getElementById('sale-admin-fee')?.value);
+      const otherFee = parseRibuan(document.getElementById('sale-other-fee')?.value);
 
-      const setTxt = (elId, v) => { const e = document.getElementById(elId); if (e) e.textContent = formatRp(v); };
-      setTxt('prev-omzet', omzet);
-      setTxt('prev-hpp', hpp);
-      setTxt('prev-fees', fees);
-      setTxt('prev-profit', profit);
+      const omzet = unitPrice * qty;
+      const hpp = item ? (Number(item.cost) || 0) * qty : 0;
+      const totalFees = adminFee + otherFee;
+      const profit = omzet - hpp - totalFees;
+
+      const elOmzet = document.getElementById('prev-omzet');
+      const elHpp = document.getElementById('prev-hpp');
+      const elFees = document.getElementById('prev-fees');
+      const elProfit = document.getElementById('prev-profit');
+
+      if (elOmzet) elOmzet.textContent = formatRp(omzet);
+      if (elHpp) elHpp.textContent = formatRp(hpp);
+      if (elFees) elFees.textContent = formatRp(totalFees);
+      if (elProfit) {
+        elProfit.textContent = formatRp(profit);
+        elProfit.className = 'block text-sm ' + (profit < 0 ? 'text-rose-600' : 'text-emerald-700');
+      }
     }
 
     function addSale(e) {
       e.preventDefault();
-      const id = document.getElementById('sale-sku').value;
-      const item = state.stock.find(i => i.id === id);
-      if (!item) return showToast('Pilih SKU terlebih dahulu.');
+      const date = document.getElementById('sale-date').value || getTodayLocal();
+      const itemId = document.getElementById('sale-sku').value;
+      const item = state.stock.find(i => i.id === itemId);
+      if (!item) return showToast('Silakan pilih SKU terlebih dahulu.');
 
-      const date = document.getElementById('sale-date').value || new Date().toISOString().slice(0, 10);
-      const qty = Math.max(1, Number(document.getElementById('sale-qty').value) || 1);
+      const qty = Math.max(1, Math.round(Number(document.getElementById('sale-qty').value) || 1));
       if (qty > (Number(item.qty) || 0)) {
-        return showToast(`Stok tidak cukup! Sisa stok ${item.sku}: ${item.qty} pcs.`);
+        return showToast(`Stok ${item.sku} tidak cukup! Sisa: ${item.qty} pcs.`);
       }
+
       const priceType = document.getElementById('sale-price-type').value || 'general';
-      const price = Math.max(0, parseAngka(document.getElementById('sale-price').value));
-      const adminFee = Math.max(0, parseAngka(document.getElementById('sale-admin-fee').value));
-      const otherFee = Math.max(0, parseAngka(document.getElementById('sale-other-fee').value));
+      const unitPrice = parseRibuan(document.getElementById('sale-price').value);
+      const adminFee = parseRibuan(document.getElementById('sale-admin-fee').value);
+      const otherFee = parseRibuan(document.getElementById('sale-other-fee').value);
       const note = document.getElementById('sale-note').value.trim();
-      const cost = Number(item.cost) || 0;
-      const omzet = qty * price;
-      const profit = omzet - (qty * cost) - adminFee - otherFee;
+
+      const costUnit = Number(item.cost) || 0;
+      const omzet = unitPrice * qty;
+      const hppTotal = costUnit * qty;
+      const profit = omzet - hppTotal - adminFee - otherFee;
 
       item.qty = Math.max(0, (Number(item.qty) || 0) - qty);
       if (!Array.isArray(state.sales)) state.sales = [];
       state.sales.unshift({
-        id: 'sale-' + Date.now(),
+        id: 'sale-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
         date,
-        stockId: item.id,
+        itemId: item.id,
         sku: item.sku,
         name: item.name,
-        priceType,
         qty,
-        cost,
-        price,
+        priceType,
+        price: unitPrice,
+        unitPrice,
+        costUnit,
+        hppTotal,
+        omzet,
         adminFee,
         otherFee,
         profit,
@@ -1269,47 +1572,83 @@
       });
 
       e.target.reset();
-      document.getElementById('sale-date').value = new Date().toISOString().slice(0, 10);
+      saleFeesManual = false;
+      document.getElementById('sale-date').value = getTodayLocal();
       document.getElementById('sale-qty').value = 1;
       document.getElementById('sale-admin-fee').value = '0';
       document.getElementById('sale-other-fee').value = '0';
-      updateSalePreview();
       persistState(true);
       renderAll();
+      updateSalePreview();
       showToast(`Penjualan ${item.sku} (${qty} pcs) berhasil dicatat.`);
     }
 
     function deleteSale(id) {
-      const idx = (state.sales || []).findIndex(s => s.id === id);
-      if (idx === -1) return;
-      const sale = state.sales[idx];
-      const stockItem = state.stock.find(i => i.id === sale.stockId || i.sku === sale.sku);
-      if (stockItem) {
-        stockItem.qty = (Number(stockItem.qty) || 0) + (Number(sale.qty) || 0);
+      const sale = (state.sales || []).find(s => s.id === id);
+      if (!sale) return;
+      const item = state.stock.find(i => i.id === sale.itemId || (i.sku || '').toUpperCase() === (sale.sku || '').toUpperCase());
+      if (item) {
+        item.qty = (Number(item.qty) || 0) + (Number(sale.qty) || 0);
       }
-      state.sales.splice(idx, 1);
+      state.sales = (state.sales || []).filter(s => s.id !== id);
       persistState(true);
       renderAll();
       showToast(`Transaksi ${sale.sku} dihapus & stok dikembalikan.`);
     }
 
+    function renderSalesTable() {
+      const tbody = document.getElementById('sales-table-body');
+      if (!tbody) return;
+      const q = (document.getElementById('sales-search')?.value || '').toLowerCase();
+      const list = (Array.isArray(state.sales) ? state.sales : []).filter(s => {
+        if (!q) return true;
+        return (s.sku || '').toLowerCase().includes(q)
+          || (s.name || '').toLowerCase().includes(q)
+          || (s.note || '').toLowerCase().includes(q)
+          || (s.date || '').toLowerCase().includes(q);
+      });
+      if (list.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400">Belum ada data penjualan.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = list.map(s => {
+        const qty = Number(s.qty) || 0;
+        const unitPrice = Number(s.price !== undefined ? s.price : s.unitPrice) || 0;
+        const omzet = s.omzet !== undefined ? Number(s.omzet) : qty * unitPrice;
+        const adminFee = Number(s.adminFee) || 0;
+        const otherFee = Number(s.otherFee) || 0;
+        const totalFees = adminFee + otherFee;
+        const profit = Number(s.profit) || 0;
+        const typeBadge = s.priceType === 'reseller'
+          ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 text-[10px] font-semibold">Qty &gt;5pcs</span>'
+          : '';
+        const noteHtml = s.note ? `<div class="text-[11px] text-slate-400">${escapeHtml(s.note)}</div>` : '';
+        return `<tr class="hover:bg-slate-50">
+          <td class="px-4 py-3 text-xs text-slate-500 whitespace-nowrap">${escapeHtml(s.date || '-')}</td>
+          <td class="px-4 py-3 font-mono font-bold text-slate-900 whitespace-nowrap">${escapeHtml(s.sku || '-')}</td>
+          <td class="px-4 py-3 min-w-[160px]">
+            <div class="font-medium text-slate-900">${escapeHtml(s.name || '-')}${typeBadge}</div>
+            ${noteHtml}
+          </td>
+          <td class="px-4 py-3 text-center font-semibold">${qty}</td>
+          <td class="px-4 py-3 text-right font-semibold whitespace-nowrap">${formatRp(omzet)}</td>
+          <td class="px-4 py-3 text-right text-xs text-amber-700 font-semibold whitespace-nowrap">${formatRp(totalFees)}</td>
+          <td class="px-4 py-3 text-right font-bold whitespace-nowrap ${profit < 0 ? 'text-rose-600' : 'text-emerald-700'}">${formatRp(profit)}</td>
+          <td class="px-4 py-3 text-center whitespace-nowrap">
+            <button onclick="deleteSale('${escapeHtml(s.id)}')" class="text-xs text-rose-600 hover:underline cursor-pointer">Hapus</button>
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
     function downloadSalesTemplateCSV() {
-      const today = new Date().toISOString().slice(0, 10);
-      const rows = [
-        ['Tanggal', 'SKU', 'Qty', 'Tipe Harga', 'Harga Jual', 'Biaya Admin', 'Biaya Lain', 'Catatan'],
-        [today, 'PSUDEL001', '1', 'general', '510000', '56100', '0', 'Tokopedia / Budi'],
-        [today, 'PSUDEL001', '6', 'reseller', '450000', '0', '0', 'Reseller Andi']
-      ];
-      const csv = rows.map(r => r.map(csvEscape).join(',')).join('\n');
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'template-import-penjualan-2ndpc.csv';
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      const today = getTodayLocal();
+      const csv = [
+        'Tanggal,SKU,Qty,Tipe Harga,Harga Jual,Biaya Admin,Biaya Lain,Catatan',
+        `${today},PSUDEL001,1,general,,,,Contoh Harga Umum (biaya otomatis dari Harga Jual)`,
+        `${today},PSUDEL001,6,reseller,,,,Contoh Qty >5pcs (Admin & Biaya Lain otomatis 0)`
+      ].join('\n');
+      triggerDownloadCSV('template-import-penjualan-2ndpc.csv', csv);
       showToast('Template CSV penjualan berhasil diunduh.');
     }
 
@@ -1319,59 +1658,75 @@
       const reader = new FileReader();
       reader.onload = function(evt) {
         try {
-          const text = (evt.target.result || '').replace(/^\uFEFF/, '');
-          const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
-          if (lines.length < 2) {
+          const rows = parseCsvRows(evt.target.result);
+          if (rows.length < 2) {
             showToast('File CSV kosong atau tidak memiliki data.');
             return;
           }
           if (!Array.isArray(state.sales)) state.sales = [];
-          let imported = 0, skipped = 0;
-          for (let idx = 1; idx < lines.length; idx++) {
-            const cols = parseCSVLine(lines[idx]);
-            if (cols.length < 3 || !cols[1]) { skipped++; continue; }
+          let imported = 0;
+          let skipped = 0;
 
-            const date = (cols[0] || new Date().toISOString().slice(0, 10)).trim();
+          for (let i = 1; i < rows.length; i++) {
+            const cols = rows[i];
+            const date = (cols[0] || getTodayLocal()).trim();
             const sku = (cols[1] || '').trim().toUpperCase();
-            const qty = Math.max(1, Number((cols[2] || '1').replace(/[^0-9.-]/g, '')) || 1);
-            const rawType = (cols[3] || 'general').trim().toLowerCase();
-            const priceType = rawType.includes('reseller') || rawType.includes('>5') ? 'reseller' : 'general';
+            const item = state.stock.find(x => (x.sku || '').toUpperCase() === sku);
+            if (!sku || !item) { skipped++; continue; }
 
-            const item = state.stock.find(i => (i.sku || '').toUpperCase() === sku);
-            if (!item) { skipped++; continue; }
+            const qtyRaw = parseCsvNumber(cols[2]);
+            const qty = !isNaN(qtyRaw) && qtyRaw > 0 ? Math.round(qtyRaw) : 1;
+
+            const rawType = (cols[3] || '').trim().toLowerCase();
+            const isReseller = rawType === 'reseller' || rawType.includes('qty') || rawType.includes('>5') || rawType.includes('grosir');
+            const priceType = isReseller ? 'reseller' : 'general';
 
             const p = calcPricing(item);
-            const parsedPrice = cols[4] ? Number(cols[4].replace(/[^0-9.-]/g, '')) : NaN;
-            const price = !isNaN(parsedPrice) && parsedPrice > 0
-              ? parsedPrice
+
+            // Harga Jual: gunakan dari CSV jika diisi; jika kosong gunakan Harga Umum / Harga Qty terbaru
+            const parsedPrice = cols[4] !== undefined && cols[4] !== '' ? parseCsvNumber(cols[4]) : NaN;
+            const unitPrice = !isNaN(parsedPrice) && parsedPrice >= 0
+              ? Math.round(parsedPrice)
               : (priceType === 'reseller' ? p.resellerPrice : p.generalPrice);
 
-            const parsedAdmin = cols[5] !== undefined && cols[5] !== '' ? Number(cols[5].replace(/[^0-9.-]/g, '')) : NaN;
+            // Biaya Admin & Biaya Lain diseragamkan dengan aturan terbaru:
+            // Jika diisi manual di CSV -> pakai nilai CSV.
+            // Jika dikosongkan & tipe reseller/qty >5pcs -> otomatis 0.
+            // Jika dikosongkan & tipe general -> dihitung dari Harga Jual * Admin% & Biaya Lain (% dari Harga Jual atau Rp/unit).
+            const parsedAdmin = cols[5] !== undefined && cols[5] !== '' ? parseCsvNumber(cols[5]) : NaN;
             const adminFee = !isNaN(parsedAdmin) && parsedAdmin >= 0
-              ? parsedAdmin
-              : (priceType === 'reseller' ? 0 : Math.round(price * (p.adminPct / 100)) * qty);
+              ? Math.round(parsedAdmin)
+              : (priceType === 'reseller' ? 0 : Math.round((unitPrice * p.adminPct) / 100) * qty);
 
-            const parsedOther = cols[6] !== undefined && cols[6] !== '' ? Number(cols[6].replace(/[^0-9.-]/g, '')) : NaN;
+            const parsedOther = cols[6] !== undefined && cols[6] !== '' ? parseCsvNumber(cols[6]) : NaN;
             const otherFee = !isNaN(parsedOther) && parsedOther >= 0
-              ? parsedOther
-              : (p.otherCost * qty);
+              ? Math.round(parsedOther)
+              : (priceType === 'reseller'
+                  ? 0
+                  : (p.otherType === 'pct'
+                      ? Math.round((unitPrice * p.otherVal) / 100) * qty
+                      : Math.round(p.otherVal) * qty));
 
             const note = (cols[7] || '').trim();
-            const cost = Number(item.cost) || 0;
-            const omzet = qty * price;
-            const profit = omzet - (qty * cost) - adminFee - otherFee;
+            const costUnit = Number(item.cost) || 0;
+            const omzet = unitPrice * qty;
+            const hppTotal = costUnit * qty;
+            const profit = omzet - hppTotal - adminFee - otherFee;
 
             item.qty = Math.max(0, (Number(item.qty) || 0) - qty);
             state.sales.unshift({
-              id: 'sale-' + Date.now() + '-' + idx,
+              id: 'sale-' + Date.now() + '-' + i + '-' + Math.random().toString(36).slice(2, 5),
               date,
-              stockId: item.id,
+              itemId: item.id,
               sku: item.sku,
               name: item.name,
-              priceType,
               qty,
-              cost,
-              price,
+              priceType,
+              price: unitPrice,
+              unitPrice,
+              costUnit,
+              hppTotal,
+              omzet,
               adminFee,
               otherFee,
               profit,
@@ -1379,9 +1734,10 @@
             });
             imported++;
           }
+
           persistState(true);
           renderAll();
-          showToast(`Import penjualan selesai: ${imported} berhasil${skipped ? `, ${skipped} dilewati` : ''}.`);
+          showToast(`Import penjualan selesai: ${imported} transaksi masuk${skipped ? ', ' + skipped + ' SKU tidak ditemukan' : ''}.`);
         } catch (err) {
           showToast('Gagal membaca file CSV penjualan.');
         } finally {
@@ -1391,54 +1747,24 @@
       reader.readAsText(file);
     }
 
-    function renderSalesTable() {
-      const tbody = document.getElementById('sales-table-body');
-      if (!tbody) return;
-      const q = ((document.getElementById('sales-search')?.value) || '').toLowerCase();
-      const list = (Array.isArray(state.sales) ? state.sales : []).filter(s => {
-        if (!q) return true;
-        return (s.sku || '').toLowerCase().includes(q)
-          || (s.name || '').toLowerCase().includes(q)
-          || (s.note || '').toLowerCase().includes(q);
-      });
-      if (list.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400">Belum ada data penjualan.</td></tr>';
-        return;
-      }
-      tbody.innerHTML = list.map(s => {
-        const omzet = (Number(s.qty) || 0) * (Number(s.price) || 0);
-        const fees = (Number(s.adminFee) || 0) + (Number(s.otherFee) || 0);
-        const noteHtml = s.note ? `<div class="text-xs text-slate-500">${s.note}</div>` : '';
-        return `
-        <tr class="hover:bg-slate-50">
-          <td class="px-4 py-3 text-xs text-slate-500">${s.date || '-'}</td>
-          <td class="px-4 py-3 font-mono font-bold">${s.sku || '-'}</td>
-          <td class="px-4 py-3">${s.name || '-'}${noteHtml}</td>
-          <td class="px-4 py-3 text-center font-semibold">${s.qty || 0}</td>
-          <td class="px-4 py-3 text-right font-semibold">${formatRp(omzet)}</td>
-          <td class="px-4 py-3 text-right text-amber-700 font-medium">${formatRp(fees)}</td>
-          <td class="px-4 py-3 text-right font-bold text-emerald-700">${formatRp(s.profit || 0)}</td>
-          <td class="px-4 py-3 text-center">
-            <button onclick="deleteSale('${s.id}')" class="text-xs text-rose-600 hover:underline cursor-pointer">Hapus</button>
-          </td>
-        </tr>`;
-      }).join('');
-    }
-
     // ==================== PENGELUARAN ====================
     function addExpense(e) {
       e.preventDefault();
-      const date = document.getElementById('expense-date').value || new Date().toISOString().slice(0, 10);
+      const date = document.getElementById('expense-date').value || getTodayLocal();
       const category = document.getElementById('expense-category').value || 'Operasional';
       const desc = document.getElementById('expense-desc').value.trim();
-      const amount = Math.max(1, parseAngka(document.getElementById('expense-amount').value));
+      const amount = Math.max(1, parseRibuan(document.getElementById('expense-amount').value));
+      if (!amount) return showToast('Nominal pengeluaran harus lebih dari 0.');
       if (!Array.isArray(state.expenses)) state.expenses = [];
       state.expenses.unshift({
-        id: 'exp-' + Date.now(),
-        date, category, desc, amount
+        id: 'exp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+        date,
+        category,
+        desc,
+        amount
       });
       e.target.reset();
-      document.getElementById('expense-date').value = new Date().toISOString().slice(0, 10);
+      document.getElementById('expense-date').value = getTodayLocal();
       persistState(true);
       renderAll();
       showToast('Pengeluaran berhasil dicatat.');
@@ -1464,11 +1790,11 @@
       }
       tbody.innerHTML = list.map(x => `
         <tr class="hover:bg-slate-50">
-          <td class="px-4 py-3 text-xs text-slate-500">${x.date || '-'}</td>
-          <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">${x.category || 'Lainnya'}</span></td>
-          <td class="px-4 py-3">${x.desc || '-'}</td>
-          <td class="px-4 py-3 text-right font-bold text-rose-600">${formatRp(x.amount)}</td>
-          <td class="px-4 py-3 text-center"><button onclick="deleteExpense('${x.id}')" class="text-xs text-rose-600 hover:underline cursor-pointer">Hapus</button></td>
+          <td class="px-4 py-3 text-xs text-slate-500 whitespace-nowrap">${escapeHtml(x.date || '-')}</td>
+          <td class="px-4 py-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">${escapeHtml(x.category || 'Lainnya')}</span></td>
+          <td class="px-4 py-3">${escapeHtml(x.desc || '-')}</td>
+          <td class="px-4 py-3 text-right font-bold text-rose-600 whitespace-nowrap">${formatRp(x.amount)}</td>
+          <td class="px-4 py-3 text-center whitespace-nowrap"><button onclick="deleteExpense('${escapeHtml(x.id)}')" class="text-xs text-rose-600 hover:underline cursor-pointer">Hapus</button></td>
         </tr>`).join('');
     }
 
@@ -1484,7 +1810,7 @@
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `backup-2ndpc-${new Date().toISOString().slice(0, 10)}.json`;
+        a.download = `backup-2ndpc-${getTodayLocal()}.json`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -1508,7 +1834,7 @@
           }
           state = {
             pin: parsed.pin || state.pin || DEFAULT_PIN,
-            stock: parsed.stock,
+            stock: parsed.stock.map(normalizeStockItem),
             sales: Array.isArray(parsed.sales) ? parsed.sales : [],
             expenses: Array.isArray(parsed.expenses) ? parsed.expenses : []
           };
@@ -1526,10 +1852,10 @@
 
     // ==================== PRICE LIST PUBLIK ====================
     function renderPublicPriceList() {
-      const q = ((document.getElementById('public-search') && document.getElementById('public-search').value) || '').toLowerCase();
-      const cat = (document.getElementById('public-category-filter') && document.getElementById('public-category-filter').value) || 'ALL';
+      const q = (document.getElementById('public-search')?.value || '').toLowerCase();
+      const cat = document.getElementById('public-category-filter')?.value || 'ALL';
       const rows = state.stock.filter(i => {
-        const matchQ = i.sku.toLowerCase().includes(q) || i.name.toLowerCase().includes(q);
+        const matchQ = (i.sku || '').toLowerCase().includes(q) || (i.name || '').toLowerCase().includes(q);
         const matchCat = cat === 'ALL' || getCategory(i.sku) === cat;
         return matchQ && matchCat;
       });
@@ -1544,11 +1870,11 @@
                   ? '<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">Stok Terbatas</span>'
                   : '<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700">Tersedia</span>');
             return `<tr class="hover:bg-slate-50">
-              <td class="px-4 py-3 font-mono font-bold text-slate-900">${i.sku}</td>
-              <td class="px-4 py-3">${i.name}</td>
-              <td class="px-4 py-3 text-center">${status}</td>
-              <td class="px-4 py-3 text-right font-bold text-blue-700">${formatRp(p.resellerPrice)}</td>
-              <td class="px-4 py-3 text-right font-extrabold text-emerald-700">${formatRp(p.generalPrice)}</td>
+              <td class="px-4 py-3 font-mono font-bold text-slate-900 whitespace-nowrap">${escapeHtml(i.sku)}</td>
+              <td class="px-4 py-3">${escapeHtml(i.name)}</td>
+              <td class="px-4 py-3 text-center whitespace-nowrap">${status}</td>
+              <td class="px-4 py-3 text-right font-bold text-blue-700 whitespace-nowrap">${formatRp(p.resellerPrice)}</td>
+              <td class="px-4 py-3 text-right font-extrabold text-emerald-700 whitespace-nowrap">${formatRp(p.generalPrice)}</td>
             </tr>`;
           }).join('');
 
@@ -1609,13 +1935,14 @@
       renderPublicPriceList();
     }
 
-    // Cek mode ?pricelist=1 saat pertama kali halaman dibuka
+    // Inisialisasi saat halaman siap
     document.addEventListener('DOMContentLoaded', () => {
       loadLocalState();
-      const dateInput = document.getElementById('sale-date');
-      if (dateInput) dateInput.value = new Date().toISOString().slice(0, 10);
-      const expDateInput = document.getElementById('expense-date');
-      if (expDateInput) expDateInput.value = new Date().toISOString().slice(0, 10);
+      const today = getTodayLocal();
+      ['stock-date', 'sale-date', 'expense-date'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = today;
+      });
       const isPublic = window.location.search.includes('pricelist=1') || window.location.hash === '#pricelist';
       if (isPublic) {
         document.getElementById('pin-screen').classList.add('hidden');
@@ -1676,9 +2003,7 @@
         const config = getFirebaseConfig();
         const app = initializeApp(config);
         const auth = getAuth(app);
-        db = initializeFirestore(app, {
-          experimentalForceLongPolling: true
-        });
+        db = initializeFirestore(app, { experimentalForceLongPolling: true });
         docRef = doc(db, 'artifacts', appId, 'public', 'data', 'appState', 'main');
 
         try {
