@@ -100,7 +100,9 @@
         <button id="tab-pricing" onclick="switchTab('pricing')" class="tab-inactive whitespace-nowrap px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold cursor-pointer transition">Harga Jual</button>
         <button id="tab-sales" onclick="switchTab('sales')" class="tab-inactive whitespace-nowrap px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold cursor-pointer transition">Penjualan</button>
         <button id="tab-expenses" onclick="switchTab('expenses')" class="tab-inactive whitespace-nowrap px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold cursor-pointer transition">Pengeluaran</button>
-        <button id="tab-pricelist" onclick="switchTab('pricelist')" class="tab-inactive whitespace-nowrap px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold cursor-pointer transition">Price List (Publik)</button>
+        <button id="tab-pricelist" onclick="switchTab('pricelist')" class="tab-inactive whitespace-nowrap px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold cursor-pointer transition">
+          Price List (Publik)<span id="tab-pricelist-dot" class="hidden inline-block w-2 h-2 rounded-full bg-amber-500 ml-1.5 align-middle" title="Sedang mode Maintenance (Tidak Publik)"></span>
+        </button>
       </div>
     </header>
 
@@ -481,20 +483,73 @@
 
       <!-- ==================== TAB 6: PRICE LIST (PUBLIK) ==================== -->
       <section id="section-pricelist" class="hidden space-y-6">
-        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h2 class="font-bold text-slate-900">Halaman Khusus Price List Pembeli</h2>
-            <p class="text-xs text-slate-500 mt-1">Halaman ini dapat dibagikan ke pembeli tanpa perlu login PIN &amp; tanpa menampilkan harga modal.</p>
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4">
+          <div class="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <h2 class="font-bold text-slate-900">Halaman Khusus Price List Pembeli</h2>
+                <span id="pricelist-status-badge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                  PUBLIK · Aktif
+                </span>
+              </div>
+              <p class="text-xs text-slate-500 mt-1">Halaman ini dapat dibagikan ke pembeli tanpa perlu login PIN &amp; tanpa menampilkan harga modal. Ubah ke <strong>Tidak Publik (Maintenance)</strong> saat sedang memperbarui harga atau stok.</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="openPublicPriceListMode()" class="bg-slate-900 hover:bg-slate-800 text-white font-semibold px-4 py-2 rounded-xl text-sm cursor-pointer transition">
+                Preview Pembeli
+              </button>
+              <button onclick="copyPublicPriceListLink()" class="border border-slate-300 hover:bg-slate-100 text-slate-800 font-semibold px-4 py-2 rounded-xl text-sm cursor-pointer transition">
+                Salin Link Publik
+              </button>
+            </div>
           </div>
-          <div class="flex flex-wrap gap-2">
-            <button onclick="openPublicPriceListMode()" class="bg-slate-900 hover:bg-slate-800 text-white font-semibold px-4 py-2 rounded-xl text-sm cursor-pointer">
-              Preview Pembeli
-            </button>
-            <button onclick="copyPublicPriceListLink()" class="border border-slate-300 hover:bg-slate-100 text-slate-800 font-semibold px-4 py-2 rounded-xl text-sm cursor-pointer">
-              Salin Link Publik
-            </button>
+
+          <!-- Kontrol Status Publish / Maintenance -->
+          <div class="border-t border-slate-200 pt-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200 gap-1 w-full sm:w-auto">
+                <button id="btn-pricelist-publish" type="button" onclick="setPriceListPublished(true)" class="flex-1 sm:flex-initial px-4 py-2 rounded-lg text-xs font-bold transition cursor-pointer bg-emerald-600 text-white shadow-sm">
+                  Publik (Aktif)
+                </button>
+                <button id="btn-pricelist-maintenance" type="button" onclick="setPriceListPublished(false)" class="flex-1 sm:flex-initial px-4 py-2 rounded-lg text-xs font-bold transition cursor-pointer text-slate-600 hover:bg-slate-200">
+                  Tidak Publik (Maintenance)
+                </button>
+              </div>
+              <p class="text-[11px] text-slate-500">Perubahan otomatis tersimpan &amp; tersinkron ke Cloud (jika aktif).</p>
+            </div>
+
+            <!-- Pesan Kustom Maintenance -->
+            <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200 space-y-2">
+              <label for="maintenance-msg-input" class="block text-xs font-semibold text-slate-700">Pesan Saat Mode Maintenance (tampil ke pembeli)</label>
+              <textarea id="maintenance-msg-input" rows="2" placeholder="Contoh: Price list sedang diperbarui. Silakan coba beberapa saat lagi atau hubungi admin." class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900"></textarea>
+              <div class="flex flex-wrap items-center justify-end gap-2">
+                <button type="button" onclick="resetMaintenanceMessage()" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-600 text-xs font-semibold cursor-pointer transition">
+                  Reset Default
+                </button>
+                <button type="button" onclick="saveMaintenanceMessage()" class="px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer transition">
+                  Simpan Pesan
+                </button>
+              </div>
+            </div>
           </div>
         </div>
+
+        <!-- Banner Peringatan Saat Mode Maintenance Aktif (Admin tetap bisa melihat tabel di bawah) -->
+        <div id="admin-pricelist-maint-banner" class="hidden rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-start gap-2.5 text-xs sm:text-sm text-amber-900">
+            <svg class="w-5 h-5 shrink-0 text-amber-600 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+            </svg>
+            <div>
+              <strong>Mode Maintenance Aktif (Tidak Publik).</strong> Pembeli yang membuka link saat ini akan melihat layar Maintenance, bukan daftar harga di bawah.
+            </div>
+          </div>
+          <button type="button" onclick="setPriceListPublished(true)" class="shrink-0 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer transition">
+            Publikasikan Sekarang
+          </button>
+        </div>
+
         <div id="admin-pricelist-preview" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden"></div>
       </section>
     </main>
@@ -506,43 +561,80 @@
       <div class="max-w-5xl mx-auto px-4 sm:px-6 py-5 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 class="text-xl font-extrabold tracking-tight">2NDPC KOMPUTER — PRICE LIST</h1>
-          <p class="text-xs text-slate-300 mt-0.5">Daftar harga terbaru • Harga Qty &gt;5pcs (tanpa biaya admin &amp; biaya lain) &amp; Harga Umum</p>
+          <p id="public-header-subtitle" class="text-xs text-slate-300 mt-0.5">Daftar harga terbaru • Harga Qty &gt;5pcs (tanpa biaya admin &amp; biaya lain) &amp; Harga Umum</p>
         </div>
-        <button id="back-to-admin-btn" onclick="exitPublicPriceListPreview()" class="hidden bg-white/10 hover:bg-white/20 text-white text-xs font-semibold px-4 py-2 rounded-xl cursor-pointer">
+        <button id="back-to-admin-btn" onclick="exitPublicPriceListPreview()" class="hidden bg-white/10 hover:bg-white/20 text-white text-xs font-semibold px-4 py-2 rounded-xl cursor-pointer transition">
           &larr; Kembali ke Admin
         </button>
       </div>
     </div>
 
     <div class="max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-4">
-      <div class="flex flex-wrap gap-2">
-        <input id="public-search" oninput="renderPublicPriceList()" type="text" placeholder="Cari SKU atau nama barang..." class="flex-1 min-w-[200px] bg-white border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900" />
-        <select id="public-category-filter" onchange="renderPublicPriceList()" class="bg-white border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900">
-          <option value="ALL">Semua Kategori</option>
-        </select>
-        <select id="public-sort" onchange="setTableSort('public', this.value)" class="bg-white border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900">
-          <option value="default">Urutan: Default</option>
-          <option value="sku_asc">SKU: A &rarr; Z</option>
-          <option value="sku_desc">SKU: Z &rarr; A</option>
-        </select>
+      <!-- Loading singkat saat membuka link publik pertama kali untuk mencegah kedipan harga ketika mode Maintenance aktif -->
+      <div id="public-loading-view" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-10 text-center space-y-3">
+        <div class="w-8 h-8 mx-auto rounded-full border-4 border-slate-200 border-t-slate-900 animate-spin"></div>
+        <p class="text-sm font-medium text-slate-600">Memuat status price list terbaru...</p>
       </div>
 
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div class="overflow-x-auto">
-          <table class="w-full text-sm text-left">
-            <thead class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
-              <tr>
-                <th onclick="toggleSkuSort('public')" class="px-4 py-3 cursor-pointer select-none hover:bg-slate-100 whitespace-nowrap" title="Klik untuk mengurutkan berdasarkan SKU">
-                  SKU <span id="sort-icon-public" class="ml-1 text-[10px] text-slate-400">↕</span>
-                </th>
-                <th class="px-4 py-3">Nama Barang</th>
-                <th class="px-4 py-3 text-center">Stok</th>
-                <th class="px-4 py-3 text-right">Harga Qty &gt;5pcs</th>
-                <th class="px-4 py-3 text-right">Harga Umum</th>
-              </tr>
-            </thead>
-            <tbody id="public-pricelist-body" class="divide-y divide-slate-100"></tbody>
-          </table>
+      <!-- Konten Daftar Harga (Tampil Saat PUBLIK) -->
+      <div id="public-pricelist-content" class="space-y-4">
+        <div class="flex flex-wrap gap-2">
+          <input id="public-search" oninput="renderPublicPriceList()" type="text" placeholder="Cari SKU atau nama barang..." class="flex-1 min-w-[200px] bg-white border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900" />
+          <select id="public-category-filter" onchange="renderPublicPriceList()" class="bg-white border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900">
+            <option value="ALL">Semua Kategori</option>
+          </select>
+          <select id="public-sort" onchange="setTableSort('public', this.value)" class="bg-white border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900">
+            <option value="default">Urutan: Default</option>
+            <option value="sku_asc">SKU: A &rarr; Z</option>
+            <option value="sku_desc">SKU: Z &rarr; A</option>
+          </select>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+                <tr>
+                  <th onclick="toggleSkuSort('public')" class="px-4 py-3 cursor-pointer select-none hover:bg-slate-100 whitespace-nowrap" title="Klik untuk mengurutkan berdasarkan SKU">
+                    SKU <span id="sort-icon-public" class="ml-1 text-[10px] text-slate-400">↕</span>
+                  </th>
+                  <th class="px-4 py-3">Nama Barang</th>
+                  <th class="px-4 py-3 text-center">Stok</th>
+                  <th class="px-4 py-3 text-right">Harga Qty &gt;5pcs</th>
+                  <th class="px-4 py-3 text-right">Harga Umum</th>
+                </tr>
+              </thead>
+              <tbody id="public-pricelist-body" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Layar Maintenance (Tampil Saat TIDAK PUBLIK) -->
+      <div id="public-maintenance-view" class="hidden">
+        <div class="max-w-lg mx-auto my-6 sm:my-12 bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-10 text-center space-y-5">
+          <div class="w-16 h-16 mx-auto rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center">
+            <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z" />
+            </svg>
+          </div>
+          <div class="space-y-2">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-amber-50 text-amber-800 border border-amber-200">
+              <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+              Maintenance
+            </span>
+            <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">Price List Sedang Maintenance</h2>
+            <p id="public-maintenance-text" class="text-sm text-slate-600 leading-relaxed whitespace-pre-line"></p>
+          </div>
+          <div class="pt-1 flex flex-col items-center gap-2">
+            <button type="button" onclick="refreshPublicView()" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold cursor-pointer transition">
+              Cek Ulang Status
+            </button>
+            <p id="public-maint-refresh-status" class="text-[11px] text-slate-400 min-h-[1rem]"></p>
+          </div>
+          <div id="public-maint-admin-note" class="hidden rounded-xl bg-indigo-50 border border-indigo-200 px-3.5 py-2.5 text-[11px] text-indigo-800">
+            <strong>Mode Preview Admin:</strong> Layar ini yang saat ini dilihat pembeli ketika membuka link publik. Klik <strong>Kembali ke Admin</strong> untuk mempublikasikan kembali.
+          </div>
         </div>
       </div>
     </div>
@@ -705,7 +797,7 @@
   <script>
     const STORAGE_KEY = '2ndpc_komputer_state_v2';
     const DEFAULT_PIN = '123456';
-
+    const DEFAULT_MAINTENANCE_MSG = 'Price list sedang dalam pembaruan (maintenance). Silakan coba beberapa saat lagi atau hubungi admin untuk info stok & harga terbaru.';
     const DEFAULT_STOCK = [
       {
         id: 'sku-psudel001',
@@ -742,13 +834,20 @@
       pin: DEFAULT_PIN,
       stock: JSON.parse(JSON.stringify(DEFAULT_STOCK)),
       sales: [],
-      expenses: []
+      expenses: [],
+      pricelistPublished: true,
+      maintenanceMessage: DEFAULT_MAINTENANCE_MSG
     };
 
     // Flag agar input manual Biaya Admin / Biaya Lain di form Penjualan tidak tertimpa saat mengubah Qty
     let saleFeesManual = false;
+    // Flag status mode preview publik dari admin & penyelesaian sinkronisasi awal halaman publik
+    let isPublicPreviewFromAdmin = false;
+    let isStandalonePublicMode = false;
+    let publicStatusResolved = false;
+    let publicSyncFallbackTimer = null;
 
-    // State urutan tampilan per tabel ('default' | 'sku_asc' | 'sku_desc')
+    // Status urutan per tabel ('default' | 'sku_asc' | 'sku_desc')
     let sortState = {
       stock: 'default',
       pricing: 'default',
@@ -1635,7 +1734,11 @@
               pin: parsed.pin || DEFAULT_PIN,
               stock: parsed.stock.map(normalizeStockItem),
               sales: Array.isArray(parsed.sales) ? parsed.sales : [],
-              expenses: Array.isArray(parsed.expenses) ? parsed.expenses : []
+              expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [],
+              pricelistPublished: typeof parsed.pricelistPublished === 'boolean' ? parsed.pricelistPublished : true,
+              maintenanceMessage: (typeof parsed.maintenanceMessage === 'string' && parsed.maintenanceMessage.trim())
+                ? parsed.maintenanceMessage
+                : DEFAULT_MAINTENANCE_MSG
             };
           }
         }
@@ -1652,13 +1755,22 @@
         if (window.localStorage) {
           window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         }
-      } catch (e) {
-        console.warn('Local save skipped:', e);
-      }
+      } catch (e) {}
       if (pushCloud && typeof window.pushCloudState === 'function') {
         window.pushCloudState(state);
       }
     }
+
+    window.markPublicSyncResolved = function() {
+      publicStatusResolved = true;
+      if (publicSyncFallbackTimer) {
+        clearTimeout(publicSyncFallbackTimer);
+        publicSyncFallbackTimer = null;
+      }
+      if (isStandalonePublicMode) {
+        renderPublicPriceList();
+      }
+    };
 
     window.applyCloudState = function(cloudData) {
       if (!cloudData || typeof cloudData !== 'object') return;
@@ -1674,6 +1786,17 @@
       if (cloudData.pin) {
         state.pin = cloudData.pin;
       }
+      if (typeof cloudData.pricelistPublished === 'boolean') {
+        state.pricelistPublished = cloudData.pricelistPublished;
+      }
+      if (typeof cloudData.maintenanceMessage === 'string') {
+        state.maintenanceMessage = cloudData.maintenanceMessage.trim() || DEFAULT_MAINTENANCE_MSG;
+      }
+      publicStatusResolved = true;
+      if (publicSyncFallbackTimer) {
+        clearTimeout(publicSyncFallbackTimer);
+        publicSyncFallbackTimer = null;
+      }
       persistState(false);
       renderAll();
     };
@@ -1682,6 +1805,9 @@
       const badge = document.getElementById('cloud-status-badge');
       const dot = document.getElementById('cloud-dot');
       const label = document.getElementById('cloud-text');
+      if (status === 'offline') {
+        window.markPublicSyncResolved?.();
+      }
       if (!badge || !dot || !label) return;
       label.textContent = text;
       badge.className = 'inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full border cursor-pointer ';
@@ -2967,7 +3093,13 @@
             pin: parsed.pin || state.pin || DEFAULT_PIN,
             stock: parsed.stock.map(normalizeStockItem),
             sales: Array.isArray(parsed.sales) ? parsed.sales : [],
-            expenses: Array.isArray(parsed.expenses) ? parsed.expenses : []
+            expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [],
+            pricelistPublished: typeof parsed.pricelistPublished === 'boolean'
+              ? parsed.pricelistPublished
+              : (typeof state.pricelistPublished === 'boolean' ? state.pricelistPublished : true),
+            maintenanceMessage: (typeof parsed.maintenanceMessage === 'string' && parsed.maintenanceMessage.trim())
+              ? parsed.maintenanceMessage
+              : (state.maintenanceMessage || DEFAULT_MAINTENANCE_MSG)
           };
           undoStack = [];
           updateUndoHeaderBtn();
@@ -2975,6 +3107,7 @@
           renderAll();
           showToast('Data berhasil dipulihkan dari Backup JSON.');
         } catch (err) {
+          console.warn('Import backup error:', err);
           showToast('Gagal membaca file JSON.');
         } finally {
           e.target.value = '';
@@ -2983,8 +3116,123 @@
       reader.readAsText(file);
     }
 
-    // ==================== PRICE LIST PUBLIK ====================
+    // ==================== PRICE LIST PUBLIK & MODE MAINTENANCE ====================
+    function getEffectiveMaintenanceMessage() {
+      const msg = typeof state.maintenanceMessage === 'string' ? state.maintenanceMessage.trim() : '';
+      return msg || DEFAULT_MAINTENANCE_MSG;
+    }
+
+    function setPriceListPublished(isPublished) {
+      state.pricelistPublished = Boolean(isPublished);
+      persistState(true);
+      renderPriceListControls();
+      renderPublicPriceList();
+      showToast(state.pricelistPublished
+        ? 'Price List sekarang PUBLIK (aktif untuk pembeli).'
+        : 'Price List dialihkan ke mode MAINTENANCE (tidak tampil ke pembeli).');
+    }
+
+    function saveMaintenanceMessage() {
+      const inputEl = document.getElementById('maintenance-msg-input');
+      const val = (inputEl?.value || '').trim();
+      state.maintenanceMessage = val || DEFAULT_MAINTENANCE_MSG;
+      if (inputEl) inputEl.value = state.maintenanceMessage;
+      persistState(true);
+      renderPriceListControls();
+      showToast('Pesan maintenance berhasil disimpan.');
+    }
+
+    function resetMaintenanceMessage() {
+      state.maintenanceMessage = DEFAULT_MAINTENANCE_MSG;
+      const inputEl = document.getElementById('maintenance-msg-input');
+      if (inputEl) inputEl.value = DEFAULT_MAINTENANCE_MSG;
+      persistState(true);
+      renderPriceListControls();
+      showToast('Pesan maintenance dikembalikan ke default.');
+    }
+
+    function renderPriceListControls() {
+      const isPublished = state.pricelistPublished !== false;
+      const maintMsg = getEffectiveMaintenanceMessage();
+
+      // Indikator titik amber di tombol tab admin bila sedang Maintenance
+      const tabDot = document.getElementById('tab-pricelist-dot');
+      if (tabDot) tabDot.classList.toggle('hidden', isPublished);
+
+      // Badge status di kartu pengaturan tab Price List
+      const statusBadge = document.getElementById('pricelist-status-badge');
+      if (statusBadge) {
+        if (isPublished) {
+          statusBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200';
+          statusBadge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500"></span>PUBLIK · Aktif';
+        } else {
+          statusBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200';
+          statusBadge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500"></span>MAINTENANCE · Tidak Publik';
+        }
+      }
+
+      // Styling tombol segmented Publik / Tidak Publik
+      const btnPub = document.getElementById('btn-pricelist-publish');
+      const btnMaint = document.getElementById('btn-pricelist-maintenance');
+      if (btnPub && btnMaint) {
+        const baseBtn = 'flex-1 sm:flex-initial px-4 py-2 rounded-lg text-xs font-bold transition cursor-pointer ';
+        btnPub.className = baseBtn + (isPublished ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-200');
+        btnMaint.className = baseBtn + (!isPublished ? 'bg-amber-500 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-200');
+      }
+
+      // Isi textarea pesan maintenance jika tidak sedang diedit pengguna
+      const msgInput = document.getElementById('maintenance-msg-input');
+      if (msgInput && document.activeElement !== msgInput) {
+        msgInput.value = maintMsg;
+      }
+
+      // Banner peringatan di atas preview tabel pada tab admin
+      const adminBanner = document.getElementById('admin-pricelist-maint-banner');
+      if (adminBanner) adminBanner.classList.toggle('hidden', isPublished);
+
+      // Update tampilan halaman publik (Loading vs Tabel Harga vs Layar Maintenance)
+      const waitForSync = isStandalonePublicMode && !isPublicPreviewFromAdmin && !publicStatusResolved;
+      const loadingView = document.getElementById('public-loading-view');
+      const contentView = document.getElementById('public-pricelist-content');
+      const maintView = document.getElementById('public-maintenance-view');
+      const maintText = document.getElementById('public-maintenance-text');
+      const headerSub = document.getElementById('public-header-subtitle');
+      const adminNote = document.getElementById('public-maint-admin-note');
+
+      if (loadingView) loadingView.classList.toggle('hidden', !waitForSync);
+      if (contentView) contentView.classList.toggle('hidden', waitForSync || !isPublished);
+      if (maintView) maintView.classList.toggle('hidden', waitForSync || isPublished);
+      if (maintText) maintText.textContent = maintMsg;
+      if (adminNote) adminNote.classList.toggle('hidden', !isPublicPreviewFromAdmin);
+      if (headerSub) {
+        headerSub.textContent = waitForSync
+          ? 'Memeriksa ketersediaan daftar harga terbaru...'
+          : (isPublished
+              ? 'Daftar harga terbaru • Harga Qty >5pcs (tanpa biaya admin & biaya lain) & Harga Umum'
+              : 'Halaman sedang tidak dipublikasikan sementara (maintenance)');
+      }
+    }
+
+    function refreshPublicView() {
+      const statusEl = document.getElementById('public-maint-refresh-status');
+      if (statusEl) statusEl.textContent = 'Memeriksa pembaruan status...';
+      if (typeof window.initFirebaseSync === 'function') {
+        window.initFirebaseSync();
+      }
+      setTimeout(() => {
+        renderPriceListControls();
+        renderPublicPriceList();
+        if (state.pricelistPublished === false && statusEl) {
+          statusEl.textContent = 'Masih dalam mode maintenance. Silakan coba lagi nanti.';
+        } else if (statusEl) {
+          statusEl.textContent = '';
+        }
+      }, 1500);
+    }
+
     function renderPublicPriceList() {
+      renderPriceListControls();
+      const isPublished = state.pricelistPublished !== false;
       const q = (document.getElementById('public-search')?.value || '').toLowerCase();
       const cat = document.getElementById('public-category-filter')?.value || 'ALL';
       const filtered = state.stock.filter(i => {
@@ -3013,8 +3261,10 @@
             </tr>`;
           }).join('');
 
+      // Kosongkan isi tabel publik saat maintenance / loading agar daftar harga tidak tertinggal di DOM pembeli
       const pubBody = document.getElementById('public-pricelist-body');
-      if (pubBody) pubBody.innerHTML = htmlRows;
+      const waitForSync = isStandalonePublicMode && !isPublicPreviewFromAdmin && !publicStatusResolved;
+      if (pubBody) pubBody.innerHTML = (!isPublished || waitForSync) ? '' : htmlRows;
 
       const adminPreview = document.getElementById('admin-pricelist-preview');
       if (adminPreview) {
@@ -3036,6 +3286,8 @@
     }
 
     function openPublicPriceListMode() {
+      isPublicPreviewFromAdmin = true;
+      publicStatusResolved = true;
       document.getElementById('main-app').classList.add('hidden');
       document.getElementById('pin-screen').classList.add('hidden');
       document.getElementById('public-pricelist-view').classList.remove('hidden');
@@ -3045,8 +3297,10 @@
     }
 
     function exitPublicPriceListPreview() {
+      isPublicPreviewFromAdmin = false;
       document.getElementById('public-pricelist-view').classList.add('hidden');
       document.getElementById('main-app').classList.remove('hidden');
+      renderPriceListControls();
     }
 
     function copyPublicPriceListLink() {
@@ -3087,10 +3341,17 @@
       });
       const isPublic = window.location.search.includes('pricelist=1') || window.location.hash === '#pricelist';
       if (isPublic) {
+        isStandalonePublicMode = true;
+        isPublicPreviewFromAdmin = false;
+        publicStatusResolved = false;
         document.getElementById('pin-screen').classList.add('hidden');
         document.getElementById('public-pricelist-view').classList.remove('hidden');
         populateCategoryDropdowns();
         renderPublicPriceList();
+        // Batas tunggu 2,5 detik jika jaringan lambat/offline agar halaman tidak macet loading
+        publicSyncFallbackTimer = setTimeout(() => {
+          window.markPublicSyncResolved?.();
+        }, 2500);
       } else {
         renderAll();
       }
@@ -3108,7 +3369,7 @@
 
   <!-- ==================== KONEKSI FIREBASE CLOUD ==================== -->
   <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
     import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     import { initializeFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
@@ -3152,7 +3413,7 @@
       try {
         window.setCloudStatus?.('loading', 'Menghubungkan Cloud...');
         const config = getFirebaseConfig();
-        const app = initializeApp(config);
+        const app = getApps().length ? getApps()[0] : initializeApp(config);
         const auth = getAuth(app);
         db = initializeFirestore(app, { experimentalForceLongPolling: true });
         docRef = doc(db, 'artifacts', appId, 'public', 'data', 'appState', 'main');
@@ -3175,8 +3436,11 @@
             window.setCloudStatus?.('online', 'Cloud Aktif');
             if (snap.exists()) {
               window.applyCloudState?.(snap.data());
-            } else if (typeof state !== 'undefined') {
-              window.pushCloudState?.(state);
+            } else {
+              window.markPublicSyncResolved?.();
+              if (typeof state !== 'undefined') {
+                window.pushCloudState?.(state);
+              }
             }
           },
           (err) => {
