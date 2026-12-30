@@ -75,6 +75,15 @@
             Restore JSON
             <input id="restore-json-input" type="file" accept=".json,application/json" onchange="importBackupJSON(event)" class="hidden" />
           </label>
+          <button
+            id="undo-header-btn"
+            type="button"
+            onclick="undoLastDelete()"
+            class="hidden inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 cursor-pointer transition"
+            title="Kembalikan data yang baru dihapus"
+          >
+            &#8630; Undo Hapus (<span id="undo-count">0</span>)
+          </button>
           <button onclick="openChangePinModal()" class="text-xs font-semibold px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-700 cursor-pointer">
             Ganti PIN
           </button>
@@ -98,8 +107,13 @@
     <!-- Main Content -->
     <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex-1 space-y-6">
 
-      <!-- Toast Notification -->
-      <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-sm font-medium px-4 py-3 rounded-xl shadow-lg max-w-xs sm:max-w-sm"></div>
+      <!-- Toast Notification (dengan dukungan tombol Undo) -->
+      <div id="toast" role="status" aria-live="polite" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-sm font-medium px-4 py-3 rounded-xl shadow-lg max-w-xs sm:max-w-md items-center gap-3">
+        <span id="toast-msg" class="flex-1"></span>
+        <button id="toast-undo-btn" type="button" onclick="undoLastDelete()" class="hidden shrink-0 px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold cursor-pointer transition">
+          Urungkan
+        </button>
+      </div>
 
       <!-- ==================== TAB 1: DASHBOARD ==================== -->
       <section id="section-dashboard" class="space-y-4">
@@ -200,13 +214,20 @@
               <select id="stock-category-filter" onchange="renderStockTable()" class="border border-slate-300 rounded-xl px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900">
                 <option value="ALL">Semua Kategori</option>
               </select>
+              <select id="stock-sort" onchange="setTableSort('stock', this.value)" class="border border-slate-300 rounded-xl px-3 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-900">
+                <option value="default">Urutan: Default</option>
+                <option value="sku_asc">SKU: A &rarr; Z</option>
+                <option value="sku_desc">SKU: Z &rarr; A</option>
+              </select>
             </div>
           </div>
           <div class="overflow-x-auto">
             <table class="w-full text-sm text-left">
               <thead class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
                 <tr>
-                  <th class="px-4 py-3">SKU</th>
+                  <th onclick="toggleSkuSort('stock')" class="px-4 py-3 cursor-pointer select-none hover:bg-slate-100 whitespace-nowrap" title="Klik untuk mengurutkan berdasarkan SKU">
+                    SKU <span id="sort-icon-stock" class="ml-1 text-[10px] text-slate-400">↕</span>
+                  </th>
                   <th class="px-4 py-3">Nama Barang</th>
                   <th class="px-4 py-3">Sumber / Supplier</th>
                   <th class="px-4 py-3">Tanggal</th>
@@ -264,13 +285,20 @@
               <select id="pricing-category-filter" onchange="renderPricingTable()" class="border border-slate-300 rounded-xl px-3 py-1.5 text-sm">
                 <option value="ALL">Semua Kategori</option>
               </select>
+              <select id="pricing-sort" onchange="setTableSort('pricing', this.value)" class="border border-slate-300 rounded-xl px-3 py-1.5 text-sm bg-white">
+                <option value="default">Urutan: Default</option>
+                <option value="sku_asc">SKU: A &rarr; Z</option>
+                <option value="sku_desc">SKU: Z &rarr; A</option>
+              </select>
             </div>
           </div>
           <div class="overflow-x-auto">
             <table class="w-full text-sm text-left">
               <thead class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
                 <tr>
-                  <th class="px-4 py-3">SKU</th>
+                  <th onclick="toggleSkuSort('pricing')" class="px-4 py-3 cursor-pointer select-none hover:bg-slate-100 whitespace-nowrap" title="Klik untuk mengurutkan berdasarkan SKU">
+                    SKU <span id="sort-icon-pricing" class="ml-1 text-[10px] text-slate-400">↕</span>
+                  </th>
                   <th class="px-4 py-3">Nama Barang</th>
                   <th class="px-4 py-3 text-right">Harga Modal</th>
                   <th class="px-4 py-3 text-center">Admin (%)</th>
@@ -361,6 +389,11 @@
                 <input id="import-sales-csv-input" type="file" accept=".csv,text/csv" onchange="importSalesCSV(event)" class="hidden" />
               </label>
               <input id="sales-search" oninput="renderSalesTable()" type="text" placeholder="Cari SKU, nama, pembeli..." class="border border-slate-300 rounded-xl px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900" />
+              <select id="sales-sort" onchange="setTableSort('sales', this.value)" class="border border-slate-300 rounded-xl px-3 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-900">
+                <option value="default">Urutan: Terbaru</option>
+                <option value="sku_asc">SKU: A &rarr; Z</option>
+                <option value="sku_desc">SKU: Z &rarr; A</option>
+              </select>
             </div>
           </div>
           <div class="overflow-x-auto">
@@ -368,7 +401,9 @@
               <thead class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
                 <tr>
                   <th class="px-4 py-3">Tanggal</th>
-                  <th class="px-4 py-3">SKU</th>
+                  <th onclick="toggleSkuSort('sales')" class="px-4 py-3 cursor-pointer select-none hover:bg-slate-100 whitespace-nowrap" title="Klik untuk mengurutkan berdasarkan SKU">
+                    SKU <span id="sort-icon-sales" class="ml-1 text-[10px] text-slate-400">↕</span>
+                  </th>
                   <th class="px-4 py-3">Nama Barang / Catatan</th>
                   <th class="px-4 py-3 text-center">Qty</th>
                   <th class="px-4 py-3 text-right">Omzet</th>
@@ -471,6 +506,11 @@
         <select id="public-category-filter" onchange="renderPublicPriceList()" class="bg-white border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900">
           <option value="ALL">Semua Kategori</option>
         </select>
+        <select id="public-sort" onchange="setTableSort('public', this.value)" class="bg-white border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900">
+          <option value="default">Urutan: Default</option>
+          <option value="sku_asc">SKU: A &rarr; Z</option>
+          <option value="sku_desc">SKU: Z &rarr; A</option>
+        </select>
       </div>
 
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
@@ -478,7 +518,9 @@
           <table class="w-full text-sm text-left">
             <thead class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
               <tr>
-                <th class="px-4 py-3">SKU</th>
+                <th onclick="toggleSkuSort('public')" class="px-4 py-3 cursor-pointer select-none hover:bg-slate-100 whitespace-nowrap" title="Klik untuk mengurutkan berdasarkan SKU">
+                  SKU <span id="sort-icon-public" class="ml-1 text-[10px] text-slate-400">↕</span>
+                </th>
                 <th class="px-4 py-3">Nama Barang</th>
                 <th class="px-4 py-3 text-center">Stok</th>
                 <th class="px-4 py-3 text-right">Harga Qty &gt;5pcs</th>
@@ -500,6 +542,59 @@
       <div class="flex gap-2 justify-end">
         <button onclick="closeChangePinModal()" class="px-4 py-2 text-xs font-semibold rounded-xl border border-slate-300 cursor-pointer">Batal</button>
         <button onclick="saveNewPin()" class="px-4 py-2 text-xs font-semibold rounded-xl bg-slate-900 text-white cursor-pointer">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL KONFIRMASI HAPUS (PENGINGAT) ==================== -->
+  <div id="confirm-delete-modal" onclick="if (event.target === this) closeDeleteModal()" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-[1px] flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl p-6 shadow-2xl space-y-4">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 shrink-0 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6M9 7V4a1 1 0 011-1h4a1 1 0 011 1v3m-9 0h10" />
+          </svg>
+        </div>
+        <div class="flex-1 min-w-0">
+          <h3 id="confirm-delete-title" class="font-bold text-slate-900 text-base">Konfirmasi Hapus</h3>
+          <p id="confirm-delete-desc" class="text-xs sm:text-sm text-slate-600 mt-1 break-words"></p>
+        </div>
+      </div>
+      <div class="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] text-amber-800">
+        Jika tidak sengaja terhapus, Anda masih bisa mengembalikannya lewat tombol <strong>Undo / Urungkan</strong>.
+      </div>
+      <div class="flex gap-2 justify-end pt-1">
+        <button id="confirm-delete-cancel-btn" type="button" onclick="closeDeleteModal()" class="px-4 py-2 text-xs font-semibold rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 cursor-pointer transition">
+          Batal
+        </button>
+        <button id="confirm-delete-yes-btn" type="button" onclick="confirmPendingDelete()" class="px-4 py-2 text-xs font-semibold rounded-xl bg-rose-600 hover:bg-rose-700 text-white cursor-pointer transition">
+          Ya, Hapus
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL EKSPOR / SALIN FILE (FALLBACK PRATINJAU CANVAS) ==================== -->
+  <div id="file-export-modal" onclick="if (event.target === this) closeFileExportModal()" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-[1px] flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-lg rounded-2xl p-6 shadow-2xl space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <h3 class="font-bold text-slate-900 text-base">Ekspor / Salin Isi File</h3>
+          <p id="file-export-filename" class="text-xs font-mono text-indigo-700 mt-0.5 break-all"></p>
+        </div>
+        <button type="button" onclick="closeFileExportModal()" class="text-slate-400 hover:text-slate-700 text-xl leading-none px-1 cursor-pointer" aria-label="Tutup">&times;</button>
+      </div>
+      <div class="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-800">
+        Pratinjau Canvas tidak mendukung unduhan file langsung melalui tautan. Salin isi file di bawah ini lalu simpan dengan nama file tersebut, atau buka aplikasi di browser biasa (misal GitHub Pages) untuk mengunduh langsung.
+      </div>
+      <textarea id="file-export-content" readonly rows="8" class="w-full font-mono text-xs border border-slate-300 rounded-xl p-3 bg-slate-50 text-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900"></textarea>
+      <div class="flex flex-wrap gap-2 justify-end">
+        <button type="button" onclick="closeFileExportModal()" class="px-4 py-2 text-xs font-semibold rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 cursor-pointer transition">
+          Tutup
+        </button>
+        <button type="button" onclick="copyExportModalContent()" class="px-4 py-2 text-xs font-semibold rounded-xl bg-slate-900 hover:bg-slate-800 text-white cursor-pointer transition">
+          Salin Isi File
+        </button>
       </div>
     </div>
   </div>
@@ -538,20 +633,86 @@
     // Flag agar input manual Biaya Admin / Biaya Lain di form Penjualan tidak tertimpa saat mengubah Qty
     let saleFeesManual = false;
 
+    // State urutan tampilan per tabel ('default' | 'sku_asc' | 'sku_desc')
+    let sortState = {
+      stock: 'default',
+      pricing: 'default',
+      sales: 'default',
+      public: 'default'
+    };
+
+    // Stack Undo untuk data yang dihapus & antrean konfirmasi hapus
+    const UNDO_MAX = 15;
+    let undoStack = [];
+    let pendingDelete = null;
+
     const MONTH_NAMES_ID = [
       'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
       'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
     ];
 
-    // ==================== HELPER FORMAT & SANITASI ====================
+    // Menghasilkan tanggal hari ini format YYYY-MM-DD sesuai zona waktu lokal perangkat
     function getTodayLocal() {
       const d = new Date();
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const year = d.getFullYear();
+      const month = String(d.getMonth() + 1).padStart(2, '0');
       const day = String(d.getDate()).padStart(2, '0');
-      return `${y}-${m}-${day}`;
+      return `${year}-${month}-${day}`;
     }
 
+    // Mengubah format YYYY-MM menjadi label bulan Indonesia (cth: Desember 2026)
+    function formatMonthLabel(ym) {
+      if (!ym || !/^\d{4}-\d{2}/.test(ym)) return String(ym || '');
+      const [year, monthStr] = ym.split('-');
+      const monthIdx = parseInt(monthStr, 10) - 1;
+      const name = MONTH_NAMES_ID[monthIdx] || monthStr;
+      return `${name} ${year}`;
+    }
+
+    // Memformat angka menjadi teks ribuan bertitik (cth: 350000 -> "350.000")
+    function formatRibuan(n) {
+      const num = Math.round(Number(n) || 0);
+      return num.toLocaleString('id-ID');
+    }
+
+    // Memformat input nominal secara langsung dengan pemisah ribuan bertitik saat diketik
+    function formatInputRibuan(el) {
+      if (!el) return;
+      const digits = String(el.value || '').replace(/\D/g, '');
+      if (!digits) {
+        el.value = '';
+        return;
+      }
+      const num = Number(digits);
+      el.value = Number.isFinite(num) ? num.toLocaleString('id-ID') : '';
+    }
+
+    // Mengubah teks berformat ribuan bertitik (cth: "350.000") menjadi angka bulat
+    function parseRibuan(val) {
+      if (val === undefined || val === null || val === '') return 0;
+      if (typeof val === 'number') return Number.isFinite(val) ? Math.round(val) : 0;
+      const digits = String(val).replace(/[^0-9]/g, '');
+      const num = Number(digits);
+      return Number.isFinite(num) ? num : 0;
+    }
+
+    // Mengubah teks angka desimal dengan koma atau titik (cth: "2,5" atau "11.5") menjadi float
+    function parseDecimal(val) {
+      if (val === undefined || val === null || val === '') return 0;
+      if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
+      const normalized = String(val).trim().replace(',', '.').replace(/[^0-9.-]/g, '');
+      const num = Number(normalized);
+      return Number.isFinite(num) ? num : 0;
+    }
+
+    // Memformat angka menjadi format Rupiah dengan pemisah ribuan bertitik
+    function formatRp(n) {
+      const num = Math.round(Number(n) || 0);
+      if (num < 0) return '-Rp' + Math.abs(num).toLocaleString('id-ID');
+      return 'Rp' + num.toLocaleString('id-ID');
+    }
+
+    // Mengamankan karakter khusus HTML agar aman ditampilkan dalam tabel dan atribut
     function escapeHtml(str) {
       return String(str ?? '')
         .replace(/&/g, '&amp;')
@@ -561,53 +722,227 @@
         .replace(/'/g, '&#39;');
     }
 
-    function formatRibuan(n) {
-      const val = Math.round(Number(n) || 0);
-      return val.toLocaleString('id-ID');
-    }
-
-    function formatRp(n) {
-      const val = Math.round(Number(n) || 0);
-      return val < 0
-        ? '-Rp' + Math.abs(val).toLocaleString('id-ID')
-        : 'Rp' + val.toLocaleString('id-ID');
-    }
-
-    function parseRibuan(val) {
-      const str = String(val ?? '').replace(/[^0-9]/g, '');
-      return str ? Number(str) : 0;
-    }
-
-    function parseDecimal(val) {
-      const clean = String(val ?? '').trim().replace(/\s+/g, '').replace(',', '.').replace(/[^0-9.-]/g, '');
-      const num = Number(clean);
-      return Number.isFinite(num) ? num : 0;
-    }
-
-    function formatInputRibuan(el) {
-      if (!el) return;
-      const digits = String(el.value || '').replace(/[^0-9]/g, '');
-      el.value = digits ? Number(digits).toLocaleString('id-ID') : '';
-    }
-
-    function formatMonthLabel(ym) {
-      if (!ym || !/^\d{4}-\d{2}$/.test(ym)) return ym || '-';
-      const [year, month] = ym.split('-');
-      const idx = Number(month) - 1;
-      return `${MONTH_NAMES_ID[idx] || month} ${year}`;
-    }
-
     function getCategory(sku) {
       return (sku || 'LAIN').toString().trim().toUpperCase().slice(0, 3) || 'LAIN';
     }
 
-    function showToast(msg) {
+    // ==================== HELPER URUTAN (SORT BY SKU) ====================
+    function compareSku(a, b, dir = 'asc') {
+      const skuA = String(a?.sku || '').trim();
+      const skuB = String(b?.sku || '').trim();
+      // numeric: true agar SKU2 urut sebelum SKU10 secara natural
+      const cmp = skuA.localeCompare(skuB, 'id', { numeric: true, sensitivity: 'base' });
+      return dir === 'desc' ? -cmp : cmp;
+    }
+
+    function applySortMode(list, mode) {
+      const copy = Array.isArray(list) ? list.slice() : [];
+      if (mode === 'sku_asc') return copy.sort((a, b) => compareSku(a, b, 'asc'));
+      if (mode === 'sku_desc') return copy.sort((a, b) => compareSku(a, b, 'desc'));
+      return copy;
+    }
+
+    function getSortArrow(mode) {
+      if (mode === 'sku_asc') return '↑';
+      if (mode === 'sku_desc') return '↓';
+      return '↕';
+    }
+
+    function updateSortIndicators(table) {
+      const mode = sortState[table] || 'default';
+      const selectEl = document.getElementById(table + '-sort');
+      if (selectEl && selectEl.value !== mode) selectEl.value = mode;
+      const iconEl = document.getElementById('sort-icon-' + table);
+      if (iconEl) iconEl.textContent = getSortArrow(mode);
+      if (table === 'public') {
+        const previewIconEl = document.getElementById('sort-icon-public-preview');
+        if (previewIconEl) previewIconEl.textContent = getSortArrow(mode);
+      }
+    }
+
+    function setTableSort(table, mode) {
+      sortState[table] = ['sku_asc', 'sku_desc'].includes(mode) ? mode : 'default';
+      updateSortIndicators(table);
+      if (table === 'stock') renderStockTable();
+      else if (table === 'pricing') renderPricingTable();
+      else if (table === 'sales') renderSalesTable();
+      else if (table === 'public') renderPublicPriceList();
+    }
+
+    function toggleSkuSort(table) {
+      const cur = sortState[table] || 'default';
+      const next = cur === 'default' ? 'sku_asc' : (cur === 'sku_asc' ? 'sku_desc' : 'default');
+      setTableSort(table, next);
+    }
+
+    function showToast(msg, showUndo = false) {
       const el = document.getElementById('toast');
+      const msgEl = document.getElementById('toast-msg');
+      const undoBtn = document.getElementById('toast-undo-btn');
       if (!el) return;
-      el.textContent = msg;
+      if (msgEl) msgEl.textContent = msg;
+      else el.textContent = msg;
+      if (undoBtn) undoBtn.classList.toggle('hidden', !showUndo || undoStack.length === 0);
       el.classList.remove('hidden');
+      el.classList.add('flex');
       clearTimeout(window.__toastTimer);
-      window.__toastTimer = setTimeout(() => el.classList.add('hidden'), 3000);
+      window.__toastTimer = setTimeout(() => {
+        el.classList.add('hidden');
+        el.classList.remove('flex');
+      }, showUndo ? 8000 : 3000);
+    }
+
+    // ==================== PENGINGAT HAPUS & UNDO ====================
+    function updateUndoHeaderBtn() {
+      const btn = document.getElementById('undo-header-btn');
+      const countEl = document.getElementById('undo-count');
+      if (!btn || !countEl) return;
+      countEl.textContent = String(undoStack.length);
+      btn.classList.toggle('hidden', undoStack.length === 0);
+    }
+
+    function pushUndoEntry(entry) {
+      undoStack.push(entry);
+      if (undoStack.length > UNDO_MAX) undoStack.shift();
+      updateUndoHeaderBtn();
+    }
+
+    function openDeleteModal(type, id, title, desc) {
+      pendingDelete = { type, id };
+      const modal = document.getElementById('confirm-delete-modal');
+      const titleEl = document.getElementById('confirm-delete-title');
+      const descEl = document.getElementById('confirm-delete-desc');
+      if (titleEl) titleEl.textContent = title;
+      if (descEl) descEl.textContent = desc;
+      if (modal) {
+        modal.classList.remove('hidden');
+        // Fokuskan tombol Batal agar tidak terhapus jika Enter tertekan tidak sengaja
+        document.getElementById('confirm-delete-cancel-btn')?.focus();
+      }
+    }
+
+    function closeDeleteModal() {
+      pendingDelete = null;
+      document.getElementById('confirm-delete-modal')?.classList.add('hidden');
+    }
+
+    function confirmPendingDelete() {
+      if (!pendingDelete) return closeDeleteModal();
+      const { type, id } = pendingDelete;
+      closeDeleteModal();
+
+      try {
+        if (type === 'stock') {
+          const idx = state.stock.findIndex(i => i.id === id);
+          if (idx === -1) return;
+          const item = state.stock[idx];
+          pushUndoEntry({
+            type: 'stock',
+            item: JSON.parse(JSON.stringify(item)),
+            index: idx,
+            label: `SKU ${item.sku}`
+          });
+          state.stock.splice(idx, 1);
+          persistState(true);
+          renderAll();
+          showToast(`SKU ${item.sku} dihapus.`, true);
+        } else if (type === 'sale') {
+          const idx = (state.sales || []).findIndex(s => s.id === id);
+          if (idx === -1) return;
+          const sale = state.sales[idx];
+          const item = state.stock.find(i => i.id === sale.itemId || (i.sku || '').toUpperCase() === (sale.sku || '').toUpperCase());
+          const restoreQty = Number(sale.qty) || 0;
+          let stockQtyRestored = 0;
+          if (item && restoreQty > 0) {
+            item.qty = (Number(item.qty) || 0) + restoreQty;
+            stockQtyRestored = restoreQty;
+          }
+          pushUndoEntry({
+            type: 'sale',
+            item: JSON.parse(JSON.stringify(sale)),
+            index: idx,
+            stockItemId: item ? item.id : null,
+            stockQtyRestored,
+            label: `Transaksi ${sale.sku} (${restoreQty} pcs)`
+          });
+          state.sales.splice(idx, 1);
+          persistState(true);
+          renderAll();
+          showToast(`Transaksi ${sale.sku} dihapus${stockQtyRestored ? ' & stok dikembalikan' : ''}.`, true);
+        } else if (type === 'expense') {
+          const idx = (state.expenses || []).findIndex(x => x.id === id);
+          if (idx === -1) return;
+          const exp = state.expenses[idx];
+          pushUndoEntry({
+            type: 'expense',
+            item: JSON.parse(JSON.stringify(exp)),
+            index: idx,
+            label: `Pengeluaran "${exp.desc || exp.category || 'Item'}"`
+          });
+          state.expenses.splice(idx, 1);
+          persistState(true);
+          renderAll();
+          showToast(`Pengeluaran ${formatRp(exp.amount)} dihapus.`, true);
+        }
+      } catch (err) {
+        console.warn('Delete error:', err);
+        showToast('Gagal menghapus data.');
+      }
+    }
+
+    function undoLastDelete() {
+      if (undoStack.length === 0) {
+        updateUndoHeaderBtn();
+        return showToast('Tidak ada data yang bisa diurungkan.');
+      }
+      const entry = undoStack.pop();
+      updateUndoHeaderBtn();
+
+      try {
+        if (entry.type === 'stock') {
+          if (!state.stock.some(i => i.id === entry.item.id)) {
+            const insertAt = Math.min(Math.max(0, entry.index), state.stock.length);
+            state.stock.splice(insertAt, 0, normalizeStockItem(entry.item));
+          }
+          persistState(true);
+          renderAll();
+          showToast(`${entry.label} berhasil dikembalikan.`);
+        } else if (entry.type === 'sale') {
+          if (!Array.isArray(state.sales)) state.sales = [];
+          let stockNote = '';
+          if (!state.sales.some(s => s.id === entry.item.id)) {
+            const insertAt = Math.min(Math.max(0, entry.index), state.sales.length);
+            state.sales.splice(insertAt, 0, entry.item);
+            if (entry.stockQtyRestored > 0) {
+              const item = state.stock.find(i =>
+                i.id === entry.stockItemId || (i.sku || '').toUpperCase() === (entry.item.sku || '').toUpperCase()
+              );
+              if (item) {
+                const curQty = Number(item.qty) || 0;
+                if (curQty < entry.stockQtyRestored) {
+                  stockNote = ' (cek ulang sisa stok)';
+                }
+                item.qty = Math.max(0, curQty - entry.stockQtyRestored);
+              }
+            }
+          }
+          persistState(true);
+          renderAll();
+          showToast(`${entry.label} berhasil dikembalikan${stockNote}.`);
+        } else if (entry.type === 'expense') {
+          if (!Array.isArray(state.expenses)) state.expenses = [];
+          if (!state.expenses.some(x => x.id === entry.item.id)) {
+            const insertAt = Math.min(Math.max(0, entry.index), state.expenses.length);
+            state.expenses.splice(insertAt, 0, entry.item);
+          }
+          persistState(true);
+          renderAll();
+          showToast(`${entry.label} berhasil dikembalikan.`);
+        }
+      } catch (err) {
+        console.warn('Undo error:', err);
+        showToast('Gagal mengembalikan data.');
+      }
     }
 
     // ==================== HELPER CSV (ROBUST UNTUK EXCEL INDONESIA & US) ====================
@@ -685,16 +1020,108 @@
       return s;
     }
 
-    function triggerDownloadCSV(filename, content) {
-      const blob = new Blob(['\uFEFF' + content], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+    /**
+     * Mendeteksi apakah aplikasi sedang berjalan di dalam pratinjau Canvas / iframe sandbox
+     * yang memblokir navigasi atau unduhan langsung via <a href="blob:...">.
+     */
+    function isRestrictedPreviewEnv() {
+      try {
+        const href = String(window.location.href || '');
+        const proto = String(window.location.protocol || '');
+        const host = String(window.location.hostname || '').toLowerCase();
+        if (proto === 'about:' || proto === 'data:' || proto === 'blob:') return true;
+        if (href.startsWith('about:srcdoc')) return true;
+        if (host.includes('usercontent.goog') || host.includes('webcontainer') || host.includes('codesandbox')) return true;
+        if (window.self !== window.top) return true;
+      } catch (e) {
+        return true;
+      }
+      return false;
+    }
+
+    /**
+     * Menampilkan modal salin isi file sebagai fallback aman saat berada di pratinjau Canvas.
+     */
+    function openFileExportModal(filename, content) {
+      const modal = document.getElementById('file-export-modal');
+      const nameEl = document.getElementById('file-export-filename');
+      const contentEl = document.getElementById('file-export-content');
+      if (nameEl) nameEl.textContent = filename;
+      // Hapus BOM UTF-8 tak terlihat agar teks yang disalin tetap bersih
+      if (contentEl) contentEl.value = String(content ?? '').replace(/^\uFEFF/, '');
+      if (modal) modal.classList.remove('hidden');
+      showToast('Isi file siap disalin (mode pratinjau).');
+    }
+
+    function closeFileExportModal() {
+      document.getElementById('file-export-modal')?.classList.add('hidden');
+    }
+
+    /**
+     * Fallback penyalinan teks menggunakan execCommand jika Clipboard API tidak tersedia.
+     */
+    function fallbackCopyText(textarea) {
+      try {
+        textarea.focus();
+        textarea.select();
+        textarea.setSelectionRange(0, textarea.value.length);
+        const ok = document.execCommand('copy');
+        if (ok) {
+          showToast('Isi file berhasil disalin ke clipboard.');
+        } else {
+          showToast('Silakan blok teks lalu tekan Ctrl+C untuk menyalin.');
+        }
+      } catch (err) {
+        console.warn('Fallback copy error:', err);
+        showToast('Gagal menyalin otomatis. Silakan blok teks lalu tekan Ctrl+C.');
+      }
+    }
+
+    function copyExportModalContent() {
+      const ta = document.getElementById('file-export-content');
+      if (!ta) return;
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        navigator.clipboard.writeText(ta.value).then(() => {
+          showToast('Isi file berhasil disalin ke clipboard.');
+        }).catch(() => {
+          fallbackCopyText(ta);
+        });
+      } else {
+        fallbackCopyText(ta);
+      }
+    }
+
+    /**
+     * Mengunduh file secara langsung di browser normal (misal GitHub Pages / file lokal),
+     * atau membuka modal salin teks jika berada di pratinjau Canvas agar tidak memicu error navigasi.
+     */
+    function safeDownloadFile(filename, content, mimeType, successMsg) {
+      if (isRestrictedPreviewEnv()) {
+        openFileExportModal(filename, content);
+        return 'modal';
+      }
+      try {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        // Tunda revokeObjectURL agar unduhan tidak terputus di Safari/Firefox/HP
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        if (successMsg) showToast(successMsg);
+        return 'downloaded';
+      } catch (err) {
+        console.warn('Direct download failed:', err);
+        openFileExportModal(filename, content);
+        return 'modal';
+      }
+    }
+
+    function triggerDownloadCSV(filename, content, successMsg) {
+      return safeDownloadFile(filename, '\uFEFF' + content, 'text/csv;charset=utf-8;', successMsg);
     }
 
     // ==================== ATURAN PERHITUNGAN HARGA JUAL & QTY ====================
@@ -1127,20 +1554,26 @@
     }
 
     function deleteStockItem(id) {
-      state.stock = state.stock.filter(i => i.id !== id);
-      persistState(true);
-      renderAll();
-      showToast('SKU dihapus.');
+      const item = state.stock.find(i => i.id === id);
+      if (!item) return;
+      openDeleteModal(
+        'stock',
+        id,
+        'Hapus Stok SKU?',
+        `${item.sku} — ${item.name} (Qty: ${Number(item.qty) || 0} pcs, HPP: ${formatRp(item.cost)}).`
+      );
     }
 
     function renderStockTable() {
       const q = (document.getElementById('stock-search')?.value || '').toLowerCase();
       const cat = document.getElementById('stock-category-filter')?.value || 'ALL';
-      const rows = state.stock.filter(i => {
+      const filtered = state.stock.filter(i => {
         const matchQ = (i.sku || '').toLowerCase().includes(q) || (i.name || '').toLowerCase().includes(q);
         const matchCat = cat === 'ALL' || getCategory(i.sku) === cat;
         return matchQ && matchCat;
       });
+      const rows = applySortMode(filtered, sortState.stock);
+      updateSortIndicators('stock');
       const tbody = document.getElementById('stock-table-body');
       if (!tbody) return;
       if (rows.length === 0) {
@@ -1181,13 +1614,13 @@
         'SKU,Nama Barang,Sumber,Supplier,Tanggal,Qty,Modal Murni (HPP)',
         'PSUDEL002,PSU DELL 300W SFF,IMPOR,TAOBAO,' + getTodayLocal() + ',5,320000'
       ].join('\n');
-      triggerDownloadCSV('template-import-stok-2ndpc.csv', csv);
-      showToast('Template CSV stok berhasil diunduh.');
+      triggerDownloadCSV('template-import-stok-2ndpc.csv', csv, 'Template CSV stok berhasil diunduh.');
     }
 
     function exportStockCSV() {
       const header = 'SKU,Nama Barang,Sumber,Supplier,Tanggal,Qty,Modal Murni (HPP)';
-      const lines = state.stock.map(i => [
+      const sorted = applySortMode(state.stock, sortState.stock);
+      const lines = sorted.map(i => [
         csvEscape(i.sku),
         csvEscape(i.name),
         csvEscape(i.source || 'LOKAL'),
@@ -1196,8 +1629,7 @@
         Number(i.qty) || 0,
         Math.round(Number(i.cost) || 0)
       ].join(','));
-      triggerDownloadCSV(`stok-2ndpc-${getTodayLocal()}.csv`, [header, ...lines].join('\n'));
-      showToast('Data stok berhasil diexport ke CSV.');
+      triggerDownloadCSV(`stok-2ndpc-${getTodayLocal()}.csv`, [header, ...lines].join('\n'), 'Data stok berhasil diexport ke CSV.');
     }
 
     function importStockCSV(e) {
@@ -1383,11 +1815,13 @@
     function renderPricingTable() {
       const q = (document.getElementById('pricing-search')?.value || '').toLowerCase();
       const cat = document.getElementById('pricing-category-filter')?.value || 'ALL';
-      const rows = state.stock.filter(i => {
+      const filtered = state.stock.filter(i => {
         const matchQ = (i.sku || '').toLowerCase().includes(q) || (i.name || '').toLowerCase().includes(q);
         const matchCat = cat === 'ALL' || getCategory(i.sku) === cat;
         return matchQ && matchCat;
       });
+      const rows = applySortMode(filtered, sortState.pricing);
+      updateSortIndicators('pricing');
       const tbody = document.getElementById('pricing-table-body');
       if (!tbody) return;
       if (rows.length === 0) {
@@ -1440,7 +1874,8 @@
       const el = document.getElementById('sale-sku');
       if (!el) return;
       const current = el.value || '';
-      el.innerHTML = '<option value="">Pilih SKU</option>' + state.stock.map(i =>
+      const sorted = applySortMode(state.stock, 'sku_asc');
+      el.innerHTML = '<option value="">Pilih SKU</option>' + sorted.map(i =>
         `<option value="${escapeHtml(i.id)}">${escapeHtml(i.sku)} — ${escapeHtml(i.name)} (Stok: ${i.qty})</option>`
       ).join('');
       if (state.stock.some(i => i.id === current)) {
@@ -1586,27 +2021,30 @@
     function deleteSale(id) {
       const sale = (state.sales || []).find(s => s.id === id);
       if (!sale) return;
-      const item = state.stock.find(i => i.id === sale.itemId || (i.sku || '').toUpperCase() === (sale.sku || '').toUpperCase());
-      if (item) {
-        item.qty = (Number(item.qty) || 0) + (Number(sale.qty) || 0);
-      }
-      state.sales = (state.sales || []).filter(s => s.id !== id);
-      persistState(true);
-      renderAll();
-      showToast(`Transaksi ${sale.sku} dihapus & stok dikembalikan.`);
+      const qty = Number(sale.qty) || 0;
+      const unitPrice = Number(sale.price !== undefined ? sale.price : sale.unitPrice) || 0;
+      const omzet = sale.omzet !== undefined ? Number(sale.omzet) : qty * unitPrice;
+      openDeleteModal(
+        'sale',
+        id,
+        'Hapus Transaksi Penjualan?',
+        `${sale.sku} — ${sale.name} (${qty} pcs, Omzet: ${formatRp(omzet)}). Stok akan dikembalikan otomatis.`
+      );
     }
 
     function renderSalesTable() {
       const tbody = document.getElementById('sales-table-body');
       if (!tbody) return;
       const q = (document.getElementById('sales-search')?.value || '').toLowerCase();
-      const list = (Array.isArray(state.sales) ? state.sales : []).filter(s => {
+      const filtered = (Array.isArray(state.sales) ? state.sales : []).filter(s => {
         if (!q) return true;
         return (s.sku || '').toLowerCase().includes(q)
           || (s.name || '').toLowerCase().includes(q)
           || (s.note || '').toLowerCase().includes(q)
           || (s.date || '').toLowerCase().includes(q);
       });
+      const list = applySortMode(filtered, sortState.sales);
+      updateSortIndicators('sales');
       if (list.length === 0) {
         tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-8 text-center text-slate-400">Belum ada data penjualan.</td></tr>';
         return;
@@ -1648,8 +2086,7 @@
         `${today},PSUDEL001,1,general,,,,Contoh Harga Umum (biaya otomatis dari Harga Jual)`,
         `${today},PSUDEL001,6,reseller,,,,Contoh Qty >5pcs (Admin & Biaya Lain otomatis 0)`
       ].join('\n');
-      triggerDownloadCSV('template-import-penjualan-2ndpc.csv', csv);
-      showToast('Template CSV penjualan berhasil diunduh.');
+      triggerDownloadCSV('template-import-penjualan-2ndpc.csv', csv, 'Template CSV penjualan berhasil diunduh.');
     }
 
     function importSalesCSV(e) {
@@ -1771,10 +2208,14 @@
     }
 
     function deleteExpense(id) {
-      state.expenses = (state.expenses || []).filter(x => x.id !== id);
-      persistState(true);
-      renderAll();
-      showToast('Pengeluaran dihapus.');
+      const exp = (state.expenses || []).find(x => x.id === id);
+      if (!exp) return;
+      openDeleteModal(
+        'expense',
+        id,
+        'Hapus Pengeluaran?',
+        `${exp.category || 'Lainnya'} — ${exp.desc || '-'} (${formatRp(exp.amount)}).`
+      );
     }
 
     function renderExpensesTable() {
@@ -1806,17 +2247,14 @@
           exportedAt: new Date().toISOString(),
           ...state
         };
-        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `backup-2ndpc-${getTodayLocal()}.json`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-        showToast('File Backup JSON berhasil diunduh.');
+        safeDownloadFile(
+          `backup-2ndpc-${getTodayLocal()}.json`,
+          JSON.stringify(payload, null, 2),
+          'application/json',
+          'File Backup JSON berhasil diunduh.'
+        );
       } catch (err) {
+        console.warn('Export backup error:', err);
         showToast('Gagal membuat backup JSON.');
       }
     }
@@ -1838,6 +2276,8 @@
             sales: Array.isArray(parsed.sales) ? parsed.sales : [],
             expenses: Array.isArray(parsed.expenses) ? parsed.expenses : []
           };
+          undoStack = [];
+          updateUndoHeaderBtn();
           persistState(true);
           renderAll();
           showToast('Data berhasil dipulihkan dari Backup JSON.');
@@ -1854,11 +2294,13 @@
     function renderPublicPriceList() {
       const q = (document.getElementById('public-search')?.value || '').toLowerCase();
       const cat = document.getElementById('public-category-filter')?.value || 'ALL';
-      const rows = state.stock.filter(i => {
+      const filtered = state.stock.filter(i => {
         const matchQ = (i.sku || '').toLowerCase().includes(q) || (i.name || '').toLowerCase().includes(q);
         const matchCat = cat === 'ALL' || getCategory(i.sku) === cat;
         return matchQ && matchCat;
       });
+      const rows = applySortMode(filtered, sortState.public);
+      updateSortIndicators('public');
       const htmlRows = rows.length === 0
         ? '<tr><td colspan="5" class="px-4 py-8 text-center text-slate-400">Barang tidak ditemukan.</td></tr>'
         : rows.map(i => {
@@ -1886,7 +2328,9 @@
         adminPreview.innerHTML = `<div class="overflow-x-auto"><table class="w-full text-sm text-left">
           <thead class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
             <tr>
-              <th class="px-4 py-3">SKU</th>
+              <th onclick="toggleSkuSort('public')" class="px-4 py-3 cursor-pointer select-none hover:bg-slate-100 whitespace-nowrap" title="Klik untuk mengurutkan berdasarkan SKU">
+                SKU <span id="sort-icon-public-preview" class="ml-1 text-[10px] text-slate-400">${getSortArrow(sortState.public)}</span>
+              </th>
               <th class="px-4 py-3">Nama Barang</th>
               <th class="px-4 py-3 text-center">Stok</th>
               <th class="px-4 py-3 text-right">Harga Qty &gt;5pcs</th>
@@ -1952,6 +2396,14 @@
       } else {
         renderAll();
       }
+      // Tutup modal dengan tombol Escape
+      document.addEventListener('keydown', (evt) => {
+        if (evt.key === 'Escape') {
+          closeDeleteModal();
+          closeChangePinModal();
+          closeFileExportModal();
+        }
+      });
     });
   </script>
 
