@@ -1063,7 +1063,7 @@
     }
 
     window.pushCloudState = async function(dataToSave) {
-      if (!isCloudReady || !stateDocRef || !currentUser) return;
+      if (!isCloudReady || !stateDocRef) return;
       try {
         await setDoc(stateDocRef, {
           stocks: Array.isArray(dataToSave.stocks) ? dataToSave.stocks : [],
@@ -1136,7 +1136,12 @@
       } catch (err) {
         clearTimeout(timeoutId);
         console.warn('Firebase init error:', err);
-        window.setCloudStatus?.('offline', 'Offline (Lokal)');
+        const code = err?.code || '';
+        let label = 'Offline (Lokal)';
+        if (code === 'auth/operation-not-allowed') label = 'Aktifkan Anonymous Auth';
+        else if (code === 'auth/unauthorized-domain') label = 'Tambah Domain GitHub';
+        else if (code === 'permission-denied') label = 'Akses Cloud Ditolak';
+        window.setCloudStatus?.('offline', label);
       }
     };
 
