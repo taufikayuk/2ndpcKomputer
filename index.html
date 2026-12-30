@@ -975,6 +975,35 @@
       showToast('SKU dihapus.');
     }
 
+    // Perbarui nilai Qty atau Modal Murni (HPP) secara langsung dari tabel stok
+    function updateStockItem(id, field, value) {
+      try {
+        const item = state.stock.find(i => i.id === id);
+        if (!item) return;
+
+        if (field === 'qty') {
+          // Pastikan qty selalu berupa bilangan bulat minimal 0
+          const newQty = Math.max(0, Math.floor(Number(value) || 0));
+          item.qty = newQty;
+          persistState(true);
+          renderAll();
+          showToast(`Qty ${item.sku} diperbarui menjadi ${newQty} pcs.`);
+        } else if (field === 'cost') {
+          // Parse nominal HPP dari format ribuan (titik) lalu perbarui margin sesungguhnya
+          const newCost = Math.max(0, parseAngka(value));
+          item.cost = newCost;
+          const p = calcPricing(item);
+          item.margin = p.margin;
+          persistState(true);
+          renderAll();
+          showToast(`HPP ${item.sku} diperbarui menjadi ${formatRp(newCost)}.`);
+        }
+      } catch (err) {
+        console.warn('Gagal memperbarui data stok:', err);
+        showToast('Gagal memperbarui data stok.');
+      }
+    }
+
     function renderStockTable() {
       const q = (document.getElementById('stock-search').value || '').toLowerCase();
       const cat = document.getElementById('stock-category-filter').value || 'ALL';
@@ -992,17 +1021,45 @@
       tbody.innerHTML = rows.map(i => {
         const qty = Number(i.qty) || 0;
         const qtyBadge = qty === 0
-          ? '<span class="ml-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-100 text-rose-700">Habis</span>'
+          ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-100 text-rose-700 whitespace-nowrap">Habis</span>'
           : (qty < 5
-              ? '<span class="ml-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800">Stok Terbatas</span>'
+              ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800 whitespace-nowrap">Stok Terbatas</span>'
               : '');
         return `<tr class="hover:bg-slate-50">
           <td class="px-4 py-3 font-mono font-bold text-slate-900">${i.sku}</td>
           <td class="px-4 py-3">${i.name}</td>
           <td class="px-4 py-3 text-xs text-slate-600"><span class="font-semibold">${i.source || '-'}</span>${i.supplier ? ' • ' + i.supplier : ''}</td>
           <td class="px-4 py-3 text-xs text-slate-500">${i.date || '-'}</td>
-          <td class="px-4 py-3 text-center font-semibold">${qty}${qtyBadge}</td>
-          <td class="px-4 py-3 text-right font-semibold">${formatRp(i.cost)}</td>
+          <td class="px-4 py-3 text-center">
+            <div class="inline-flex flex-col items-center gap-1">
+              <input
+                type="number"
+                min="0"
+                step="1"
+                value="${qty}"
+                title="Edit Qty langsung lalu tekan Enter"
+                onkeydown="if(event.key==='Enter') this.blur();"
+                onchange="updateStockItem('${i.id}', 'qty', this.value)"
+                class="w-16 text-center font-semibold bg-white border border-slate-300 hover:border-slate-400 rounded-lg px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-slate-900"
+              />
+              ${qtyBadge}
+            </div>
+          </td>
+          <td class="px-4 py-3 text-right">
+            <div class="inline-flex items-center gap-1">
+              <span class="text-xs font-medium text-slate-400">Rp</span>
+              <input
+                type="text"
+                inputmode="numeric"
+                value="${formatRibuan(i.cost)}"
+                title="Edit HPP langsung lalu tekan Enter"
+                oninput="formatInputRibuan(this)"
+                onkeydown="if(event.key==='Enter') this.blur();"
+                onchange="updateStockItem('${i.id}', 'cost', this.value)"
+                class="w-28 text-right font-semibold bg-white border border-slate-300 hover:border-slate-400 rounded-lg px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-slate-900"
+              />
+            </div>
+          </td>
           <td class="px-4 py-3 text-center">
             <button onclick="deleteStockItem('${i.id}')" class="text-xs text-rose-600 hover:underline cursor-pointer">Hapus</button>
           </td>
