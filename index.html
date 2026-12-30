@@ -174,7 +174,7 @@
         <!-- Form Tambah Stok -->
         <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
           <h2 class="font-bold text-slate-900 mb-1">Tambah / Input Stok Baru (SKU)</h2>
-          <p class="text-xs text-slate-500 mb-4">Jika SKU sudah ada, Qty otomatis ditambahkan dan Harga Modal (HPP) dihitung rata-rata tertimbang.</p>
+          <p class="text-xs text-slate-500 mb-4">Jika SKU sudah ada, Qty otomatis ditambahkan, HPP dihitung rata-rata tertimbang, dan riwayat batch <strong>LOKAL / IMPOR</strong> serta supplier tetap tersimpan (sumber otomatis jadi <strong>CAMPUR</strong>).</p>
           <form onsubmit="addStockItem(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
             <input id="stock-sku" type="text" required placeholder="SKU (cth: PSUDEL002)" class="border border-slate-300 rounded-xl px-3 py-2 text-sm uppercase focus:outline-none focus:ring-2 focus:ring-slate-900" />
             <input id="stock-name" type="text" required placeholder="Nama Barang" class="border border-slate-300 rounded-xl px-3 py-2 text-sm lg:col-span-2 focus:outline-none focus:ring-2 focus:ring-slate-900" />
@@ -213,6 +213,12 @@
               <input id="stock-search" oninput="renderStockTable()" type="text" placeholder="Cari SKU / nama..." class="border border-slate-300 rounded-xl px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900" />
               <select id="stock-category-filter" onchange="renderStockTable()" class="border border-slate-300 rounded-xl px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900">
                 <option value="ALL">Semua Kategori</option>
+              </select>
+              <select id="stock-source-filter" onchange="renderStockTable()" class="border border-slate-300 rounded-xl px-3 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-900">
+                <option value="ALL">Semua Sumber</option>
+                <option value="LOKAL">LOKAL</option>
+                <option value="IMPOR">IMPOR</option>
+                <option value="CAMPUR">CAMPUR</option>
               </select>
               <select id="stock-sort" onchange="setTableSort('stock', this.value)" class="border border-slate-300 rounded-xl px-3 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-900">
                 <option value="default">Urutan: Default</option>
@@ -346,6 +352,14 @@
               </select>
             </div>
             <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Ambil Dari Stok</label>
+              <select id="sale-source-pick" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-slate-900">
+                <option value="AUTO">Otomatis (FIFO)</option>
+                <option value="LOKAL">LOKAL</option>
+                <option value="IMPOR">IMPOR</option>
+              </select>
+            </div>
+            <div>
               <label class="block text-xs font-semibold text-slate-600 mb-1">Harga Jual / Unit (Rp)</label>
               <input id="sale-price" type="text" inputmode="numeric" required oninput="formatInputRibuan(this); onSaleQtyOrPriceChange()" placeholder="0" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm text-right focus:outline-none focus:ring-2 focus:ring-slate-900" />
             </div>
@@ -361,8 +375,8 @@
               <label class="block text-xs font-semibold text-slate-600 mb-1">Pembeli / Catatan (Opsional)</label>
               <input id="sale-note" type="text" placeholder="Cth: Tokopedia / Budi" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-slate-900" />
             </div>
-            <div class="lg:col-span-2 flex items-end">
-              <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl px-4 py-2 text-sm cursor-pointer transition">
+            <div class="flex items-end">
+              <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl px-3 py-2 text-sm whitespace-nowrap cursor-pointer transition">
                 + Simpan Penjualan
               </button>
             </div>
@@ -599,6 +613,94 @@
     </div>
   </div>
 
+  <!-- ==================== MODAL RIWAYAT BATCH & SUMBER (OPSI 1: LOKAL / IMPOR) ==================== -->
+  <div id="batch-history-modal" onclick="if (event.target === this) closeBatchModal()" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-[1px] flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white w-full max-w-2xl max-h-[90vh] rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+      <!-- Header Modal -->
+      <div class="p-5 border-b border-slate-200 flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <h3 id="batch-modal-title" class="font-bold text-slate-900 text-base truncate">Riwayat Batch SKU</h3>
+            <span id="batch-modal-source-badge"></span>
+          </div>
+          <p id="batch-modal-subtitle" class="text-xs text-slate-500 mt-0.5 truncate"></p>
+        </div>
+        <button type="button" onclick="closeBatchModal()" class="text-slate-400 hover:text-slate-700 text-2xl leading-none px-1 cursor-pointer" aria-label="Tutup">&times;</button>
+      </div>
+
+      <!-- Body Modal (Scrollable) -->
+      <div class="p-5 overflow-y-auto space-y-5 flex-1">
+        <!-- Ringkasan & Pengaturan Manual Pembagian LOKAL / IMPOR -->
+        <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider">Komposisi Stok Saat Ini</h4>
+            <span class="text-xs text-slate-600">HPP Rata-rata: <strong id="batch-modal-hpp" class="text-slate-900">Rp0</strong></span>
+          </div>
+          <div class="grid grid-cols-3 gap-2 sm:gap-3">
+            <div class="bg-white border border-slate-200 rounded-xl p-2.5 sm:p-3 text-center">
+              <div class="text-[11px] font-semibold text-slate-500">Total Stok</div>
+              <div id="batch-modal-total" class="text-lg font-extrabold text-slate-900 mt-0.5">0</div>
+            </div>
+            <div class="bg-white border border-emerald-200 rounded-xl p-2 sm:p-2.5 text-center">
+              <label for="batch-edit-lokal" class="block text-[11px] font-semibold text-emerald-700">Stok LOKAL</label>
+              <input id="batch-edit-lokal" type="number" min="0" class="w-full mt-1 text-center font-bold text-sm border border-emerald-300 rounded-lg py-1 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+            <div class="bg-white border border-blue-200 rounded-xl p-2 sm:p-2.5 text-center">
+              <label for="batch-edit-impor" class="block text-[11px] font-semibold text-blue-700">Stok IMPOR</label>
+              <input id="batch-edit-impor" type="number" min="0" class="w-full mt-1 text-center font-bold text-sm border border-blue-300 rounded-lg py-1 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <p class="text-[11px] text-slate-500">Ubah angka di atas bila hasil stok opname berbeda (Total Qty &amp; label sumber otomatis ikut berubah).</p>
+            <button type="button" onclick="saveBatchSplit()" class="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer transition">
+              Simpan Pembagian
+            </button>
+          </div>
+        </div>
+
+        <!-- Daftar Supplier Unik (Untuk Cek Garansi) -->
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <span class="font-semibold text-slate-600">Riwayat Supplier:</span>
+          <div id="batch-modal-suppliers" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <!-- Tabel Riwayat Stok Masuk (Batch Log) -->
+        <div class="border border-slate-200 rounded-2xl overflow-hidden">
+          <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
+            <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider">Riwayat Stok Masuk (Batch Log)</h4>
+            <span id="batch-modal-count" class="text-[11px] font-semibold text-slate-500">0 batch</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-slate-50/70 text-slate-600 uppercase border-b border-slate-200">
+                <tr>
+                  <th class="px-3 py-2.5">Tanggal</th>
+                  <th class="px-3 py-2.5">Sumber</th>
+                  <th class="px-3 py-2.5">Supplier</th>
+                  <th class="px-3 py-2.5 text-center">Qty Masuk</th>
+                  <th class="px-3 py-2.5 text-right">Modal/pcs</th>
+                  <th class="px-3 py-2.5">Keterangan</th>
+                  <th class="px-3 py-2.5 text-center">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="batch-modal-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Footer Modal -->
+      <div class="p-4 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+        <button type="button" onclick="prefillStockFormFromBatch()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer transition">
+          + Input Stok Lagi untuk SKU Ini
+        </button>
+        <button type="button" onclick="closeBatchModal()" class="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold cursor-pointer transition">
+          Tutup
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== LOGIKA APLIKASI ==================== -->
   <script>
     const STORAGE_KEY = '2ndpc_komputer_state_v2';
@@ -613,6 +715,19 @@
         supplier: 'TAOBAO',
         date: '2026-11-01',
         qty: 1,
+        qtyLokal: 0,
+        qtyImpor: 1,
+        batches: [
+          {
+            id: 'batch-init-psudel001',
+            date: '2026-11-01',
+            source: 'IMPOR',
+            supplier: 'TAOBAO',
+            qty: 1,
+            cost: 350000,
+            note: 'Stok awal'
+          }
+        ],
         cost: 350000,
         adminPct: 11,
         otherType: 'rp',
@@ -645,6 +760,8 @@
     const UNDO_MAX = 15;
     let undoStack = [];
     let pendingDelete = null;
+    // ID item stok yang sedang dibuka di modal Riwayat Batch
+    let activeBatchItemId = null;
 
     const MONTH_NAMES_ID = [
       'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -724,6 +841,161 @@
 
     function getCategory(sku) {
       return (sku || 'LAIN').toString().trim().toUpperCase().slice(0, 3) || 'LAIN';
+    }
+
+    // ==================== HELPER MANAJEMEN SUMBER LOKAL / IMPOR (OPSI 1) ====================
+    function getBatchSource(src) {
+      return String(src || '').trim().toUpperCase().includes('IMPOR') ? 'IMPOR' : 'LOKAL';
+    }
+
+    function computeItemSource(qtyLokal, qtyImpor, fallback) {
+      const l = Math.max(0, Math.round(Number(qtyLokal) || 0));
+      const m = Math.max(0, Math.round(Number(qtyImpor) || 0));
+      if (l > 0 && m > 0) return 'CAMPUR';
+      if (m > 0) return 'IMPOR';
+      if (l > 0) return 'LOKAL';
+      return getBatchSource(fallback);
+    }
+
+    function syncItemSource(item) {
+      item.qtyLokal = Math.max(0, Math.round(Number(item.qtyLokal) || 0));
+      item.qtyImpor = Math.max(0, Math.round(Number(item.qtyImpor) || 0));
+      item.qty = item.qtyLokal + item.qtyImpor;
+      item.source = computeItemSource(item.qtyLokal, item.qtyImpor, item.source);
+    }
+
+    function getUniqueSuppliers(item) {
+      const seen = new Set();
+      const result = [];
+      const batches = Array.isArray(item.batches) ? [...item.batches].reverse() : [];
+      batches.forEach(b => {
+        const sup = String(b?.supplier || '').trim();
+        const key = sup.toUpperCase();
+        if (sup && !seen.has(key)) {
+          seen.add(key);
+          result.push(sup);
+        }
+      });
+      const latest = String(item.supplier || '').trim();
+      if (latest && !seen.has(latest.toUpperCase())) {
+        result.unshift(latest);
+      }
+      return result;
+    }
+
+    /**
+     * Menentukan urutan sumber FIFO berdasarkan batch tertua yang secara logis masih tersisa.
+     * Sisa qtyLokal dan qtyImpor dipetakan ke batch terbaru masing-masing terlebih dahulu,
+     * lalu batch yang tersisa diurutkan dari tanggal paling lama ke paling baru.
+     */
+    function getFifoSourceOrder(item) {
+      const batches = Array.isArray(item.batches) ? item.batches : [];
+      if (batches.length === 0) {
+        return ['LOKAL', 'IMPOR'];
+      }
+      let remL = Math.max(0, Math.round(Number(item.qtyLokal) || 0));
+      let remI = Math.max(0, Math.round(Number(item.qtyImpor) || 0));
+      const indexed = batches.map((b, idx) => ({
+        date: b.date || '',
+        idx,
+        source: getBatchSource(b.source),
+        qty: Math.max(0, Math.round(Number(b.qty) || 0))
+      }));
+      // Alokasikan stok tersisa dari batch paling baru ke paling lama
+      const newestFirst = [...indexed].sort((a, b) => b.date.localeCompare(a.date) || b.idx - a.idx);
+      const remainingChunks = [];
+      newestFirst.forEach(chunk => {
+        if (chunk.source === 'LOKAL' && remL > 0) {
+          const take = Math.min(chunk.qty, remL);
+          if (take > 0) {
+            remainingChunks.push({ date: chunk.date, idx: chunk.idx, source: 'LOKAL' });
+            remL -= take;
+          }
+        } else if (chunk.source === 'IMPOR' && remI > 0) {
+          const take = Math.min(chunk.qty, remI);
+          if (take > 0) {
+            remainingChunks.push({ date: chunk.date, idx: chunk.idx, source: 'IMPOR' });
+            remI -= take;
+          }
+        }
+      });
+      // Urutkan batch tersisa dari paling lama (FIFO) untuk menentukan sumber yang dipotong duluan
+      remainingChunks.sort((a, b) => a.date.localeCompare(b.date) || a.idx - b.idx);
+      if (remainingChunks.length === 0) {
+        return ['LOKAL', 'IMPOR'];
+      }
+      const first = remainingChunks[0].source;
+      return first === 'IMPOR' ? ['IMPOR', 'LOKAL'] : ['LOKAL', 'IMPOR'];
+    }
+
+    /**
+     * Memotong stok dari komposisi qtyLokal & qtyImpor sesuai pilihan ('AUTO' | 'LOKAL' | 'IMPOR').
+     * Mengembalikan rincian jumlah yang terpotong agar transaksi bisa di-restore akurat saat dihapus/Undo.
+     */
+    function deductStockBySource(item, qty, preferredSource = 'AUTO') {
+      const need = Math.max(0, Math.round(Number(qty) || 0));
+      const curL = Math.max(0, Math.round(Number(item.qtyLokal) || 0));
+      const curI = Math.max(0, Math.round(Number(item.qtyImpor) || 0));
+      const pref = String(preferredSource || 'AUTO').toUpperCase();
+
+      let order;
+      if (pref === 'LOKAL') order = ['LOKAL', 'IMPOR'];
+      else if (pref === 'IMPOR') order = ['IMPOR', 'LOKAL'];
+      else order = getFifoSourceOrder(item);
+
+      let rem = need;
+      let deductedLokal = 0;
+      let deductedImpor = 0;
+
+      order.forEach(src => {
+        if (rem <= 0) return;
+        if (src === 'LOKAL') {
+          const take = Math.min(curL - deductedLokal, rem);
+          deductedLokal += take;
+          rem -= take;
+        } else {
+          const take = Math.min(curI - deductedImpor, rem);
+          deductedImpor += take;
+          rem -= take;
+        }
+      });
+
+      item.qtyLokal = Math.max(0, curL - deductedLokal);
+      item.qtyImpor = Math.max(0, curI - deductedImpor);
+      syncItemSource(item);
+
+      const saleSourceLabel = (deductedLokal > 0 && deductedImpor > 0)
+        ? 'CAMPUR'
+        : (deductedImpor > 0 ? 'IMPOR' : (deductedLokal > 0 ? 'LOKAL' : pref));
+
+      return { deductedLokal, deductedImpor, saleSourceLabel };
+    }
+
+    function restoreStockBySource(item, qty, deductedLokal, deductedImpor, fallbackSource) {
+      const hasSplit = deductedLokal !== undefined || deductedImpor !== undefined;
+      if (hasSplit) {
+        item.qtyLokal = Math.max(0, (Number(item.qtyLokal) || 0) + Math.max(0, Math.round(Number(deductedLokal) || 0)));
+        item.qtyImpor = Math.max(0, (Number(item.qtyImpor) || 0) + Math.max(0, Math.round(Number(deductedImpor) || 0)));
+      } else {
+        const q = Math.max(0, Math.round(Number(qty) || 0));
+        if (getBatchSource(fallbackSource || item.source) === 'IMPOR') {
+          item.qtyImpor = Math.max(0, (Number(item.qtyImpor) || 0) + q);
+        } else {
+          item.qtyLokal = Math.max(0, (Number(item.qtyLokal) || 0) + q);
+        }
+      }
+      syncItemSource(item);
+    }
+
+    function renderSourceBadge(source) {
+      const s = String(source || 'LOKAL').toUpperCase();
+      if (s === 'CAMPUR') {
+        return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">CAMPUR</span>';
+      }
+      if (s === 'IMPOR') {
+        return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-700 border border-blue-200">IMPOR</span>';
+      }
+      return '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200">LOKAL</span>';
     }
 
     // ==================== HELPER URUTAN (SORT BY SKU) ====================
@@ -852,9 +1124,11 @@
           const sale = state.sales[idx];
           const item = state.stock.find(i => i.id === sale.itemId || (i.sku || '').toUpperCase() === (sale.sku || '').toUpperCase());
           const restoreQty = Number(sale.qty) || 0;
+          const restoredLokal = sale.deductedLokal !== undefined ? Number(sale.deductedLokal) : undefined;
+          const restoredImpor = sale.deductedImpor !== undefined ? Number(sale.deductedImpor) : undefined;
           let stockQtyRestored = 0;
           if (item && restoreQty > 0) {
-            item.qty = (Number(item.qty) || 0) + restoreQty;
+            restoreStockBySource(item, restoreQty, restoredLokal, restoredImpor, sale.source);
             stockQtyRestored = restoreQty;
           }
           pushUndoEntry({
@@ -863,6 +1137,8 @@
             index: idx,
             stockItemId: item ? item.id : null,
             stockQtyRestored,
+            restoredLokal,
+            restoredImpor,
             label: `Transaksi ${sale.sku} (${restoreQty} pcs)`
           });
           state.sales.splice(idx, 1);
@@ -883,6 +1159,24 @@
           persistState(true);
           renderAll();
           showToast(`Pengeluaran ${formatRp(exp.amount)} dihapus.`, true);
+        } else if (type === 'batch') {
+          const { itemId, batchId } = id;
+          const stockItem = state.stock.find(i => i.id === itemId);
+          if (!stockItem || !Array.isArray(stockItem.batches)) return;
+          const bIdx = stockItem.batches.findIndex(b => b.id === batchId);
+          if (bIdx === -1) return;
+          const batch = stockItem.batches[bIdx];
+          pushUndoEntry({
+            type: 'batch',
+            itemId: stockItem.id,
+            batch: JSON.parse(JSON.stringify(batch)),
+            index: bIdx,
+            label: `Log batch ${stockItem.sku} (${batch.source})`
+          });
+          stockItem.batches.splice(bIdx, 1);
+          persistState(true);
+          renderAll();
+          showToast(`Catatan batch ${stockItem.sku} dihapus.`, true);
         }
       } catch (err) {
         console.warn('Delete error:', err);
@@ -922,7 +1216,19 @@
                 if (curQty < entry.stockQtyRestored) {
                   stockNote = ' (cek ulang sisa stok)';
                 }
-                item.qty = Math.max(0, curQty - entry.stockQtyRestored);
+                if (entry.restoredLokal !== undefined || entry.restoredImpor !== undefined) {
+                  const takeL = Math.max(0, Math.round(Number(entry.restoredLokal) || 0));
+                  const takeI = Math.max(0, Math.round(Number(entry.restoredImpor) || 0));
+                  item.qtyLokal = Math.max(0, (Number(item.qtyLokal) || 0) - takeL);
+                  item.qtyImpor = Math.max(0, (Number(item.qtyImpor) || 0) - takeI);
+                  syncItemSource(item);
+                  const expectedQty = Math.max(0, curQty - entry.stockQtyRestored);
+                  if (item.qty > expectedQty) {
+                    deductStockBySource(item, item.qty - expectedQty, 'AUTO');
+                  }
+                } else {
+                  deductStockBySource(item, entry.stockQtyRestored, entry.item.source || 'AUTO');
+                }
               }
             }
           }
@@ -934,6 +1240,18 @@
           if (!state.expenses.some(x => x.id === entry.item.id)) {
             const insertAt = Math.min(Math.max(0, entry.index), state.expenses.length);
             state.expenses.splice(insertAt, 0, entry.item);
+          }
+          persistState(true);
+          renderAll();
+          showToast(`${entry.label} berhasil dikembalikan.`);
+        } else if (entry.type === 'batch') {
+          const stockItem = state.stock.find(i => i.id === entry.itemId);
+          if (stockItem) {
+            if (!Array.isArray(stockItem.batches)) stockItem.batches = [];
+            if (!stockItem.batches.some(b => b.id === entry.batch.id)) {
+              const insertAt = Math.min(Math.max(0, entry.index), stockItem.batches.length);
+              stockItem.batches.splice(insertAt, 0, entry.batch);
+            }
           }
           persistState(true);
           renderAll();
@@ -1131,7 +1449,11 @@
     }
 
     function normalizeStockItem(raw) {
+      const id = raw.id || ('sku-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6));
       const cost = Math.max(0, Number(raw.cost) || 0);
+      const qty = Math.max(0, Math.round(Number(raw.qty) || 0));
+      const rawSource = String(raw.source || 'LOKAL').trim().toUpperCase();
+      const fallbackSingleSource = rawSource === 'IMPOR' ? 'IMPOR' : 'LOKAL';
       const rawAdmin = raw.adminPct !== undefined && raw.adminPct !== null && raw.adminPct !== '' ? Number(raw.adminPct) : 11;
       const adminPct = Number.isFinite(rawAdmin) ? Math.max(0, Math.min(99, rawAdmin)) : 11;
       const otherType = raw.otherType === 'pct' ? 'pct' : 'rp';
@@ -1147,14 +1469,78 @@
         ? Math.round(Number(raw.margin))
         : getDefaultMargin(cost);
 
+      // Normalisasi pembagian stok LOKAL & IMPOR (kompatibel mundur dengan data lama)
+      let qtyLokal = 0;
+      let qtyImpor = 0;
+      if (raw.qtyLokal !== undefined || raw.qtyImpor !== undefined) {
+        qtyLokal = Math.max(0, Math.round(Number(raw.qtyLokal) || 0));
+        qtyImpor = Math.max(0, Math.round(Number(raw.qtyImpor) || 0));
+        const sumSplit = qtyLokal + qtyImpor;
+        if (qty === 0) {
+          qtyLokal = 0;
+          qtyImpor = 0;
+        } else if (sumSplit === 0) {
+          if (fallbackSingleSource === 'IMPOR') qtyImpor = qty;
+          else qtyLokal = qty;
+        } else if (qty > sumSplit) {
+          if (fallbackSingleSource === 'IMPOR') qtyImpor += (qty - sumSplit);
+          else qtyLokal += (qty - sumSplit);
+        } else if (qty < sumSplit) {
+          let excess = sumSplit - qty;
+          if (fallbackSingleSource === 'IMPOR') {
+            const cut = Math.min(qtyImpor, excess);
+            qtyImpor -= cut;
+            excess -= cut;
+            qtyLokal = Math.max(0, qtyLokal - excess);
+          } else {
+            const cut = Math.min(qtyLokal, excess);
+            qtyLokal -= cut;
+            excess -= cut;
+            qtyImpor = Math.max(0, qtyImpor - excess);
+          }
+        }
+      } else {
+        if (fallbackSingleSource === 'IMPOR') qtyImpor = qty;
+        else qtyLokal = qty;
+      }
+
+      // Normalisasi riwayat batch masuk (migrasi otomatis untuk item lama tanpa batch log)
+      let batches = Array.isArray(raw.batches)
+        ? raw.batches.map((b, idx) => ({
+            id: b.id || (`batch-leg-${id}-${idx}`),
+            date: b.date || raw.date || getTodayLocal(),
+            source: getBatchSource(b.source || fallbackSingleSource),
+            supplier: String(b.supplier || '').trim(),
+            qty: Math.max(0, Math.round(Number(b.qty) || 0)),
+            cost: Math.max(0, Math.round(Number(b.cost) || 0)),
+            note: String(b.note || '').trim()
+          }))
+        : [];
+      if (batches.length === 0 && qty > 0) {
+        batches.push({
+          id: 'batch-init-' + id,
+          date: raw.date || getTodayLocal(),
+          source: fallbackSingleSource,
+          supplier: String(raw.supplier || '').trim(),
+          qty,
+          cost: Math.round(cost),
+          note: 'Stok awal'
+        });
+      }
+
+      const source = computeItemSource(qtyLokal, qtyImpor, rawSource);
+
       return {
-        id: raw.id || ('sku-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6)),
+        id,
         sku: String(raw.sku || '').trim().toUpperCase(),
         name: String(raw.name || '').trim(),
-        source: String(raw.source || 'LOKAL').trim().toUpperCase(),
+        source,
         supplier: String(raw.supplier || '').trim(),
         date: raw.date || getTodayLocal(),
-        qty: Math.max(0, Math.round(Number(raw.qty) || 0)),
+        qty: qtyLokal + qtyImpor,
+        qtyLokal,
+        qtyImpor,
+        batches,
         cost,
         adminPct,
         otherType,
@@ -1468,6 +1854,25 @@
       if (!sku) return 'skipped';
       const addQty = Math.max(0, Math.round(Number(entry.qty) || 0));
       const newCost = Math.max(0, Math.round(Number(entry.cost) || 0));
+      const entryDate = entry.date || getTodayLocal();
+      const entrySupplier = String(entry.supplier || '').trim();
+      const entryNote = String(entry.note || 'Stok masuk').trim();
+      const rawSrc = String(entry.source || 'LOKAL').trim().toUpperCase();
+
+      // Hitung penambahan qty per sumber (mendukung CSV hasil export dengan Qty Lokal & Qty Impor)
+      let addLokal = 0;
+      let addImpor = 0;
+      const hasExplicitSplit = entry.qtyLokal !== undefined && entry.qtyImpor !== undefined &&
+        (Math.max(0, Math.round(Number(entry.qtyLokal) || 0)) + Math.max(0, Math.round(Number(entry.qtyImpor) || 0))) === addQty;
+      if (hasExplicitSplit) {
+        addLokal = Math.max(0, Math.round(Number(entry.qtyLokal) || 0));
+        addImpor = Math.max(0, Math.round(Number(entry.qtyImpor) || 0));
+      } else if (getBatchSource(rawSrc) === 'IMPOR') {
+        addImpor = addQty;
+      } else {
+        addLokal = addQty;
+      }
+
       const existing = state.stock.find(i => (i.sku || '').toUpperCase() === sku);
 
       if (existing) {
@@ -1480,11 +1885,37 @@
         } else if (totalQty > 0 && oldQty === 0) {
           existing.cost = newCost;
         }
-        existing.qty = totalQty;
+        existing.qtyLokal = Math.max(0, (Number(existing.qtyLokal) || 0) + addLokal);
+        existing.qtyImpor = Math.max(0, (Number(existing.qtyImpor) || 0) + addImpor);
+        syncItemSource(existing);
+
+        if (!Array.isArray(existing.batches)) existing.batches = [];
+        if (addLokal > 0) {
+          existing.batches.push({
+            id: 'batch-' + Date.now() + '-L-' + Math.random().toString(36).slice(2, 5),
+            date: entryDate,
+            source: 'LOKAL',
+            supplier: entrySupplier,
+            qty: addLokal,
+            cost: newCost,
+            note: entryNote
+          });
+        }
+        if (addImpor > 0) {
+          existing.batches.push({
+            id: 'batch-' + Date.now() + '-I-' + Math.random().toString(36).slice(2, 5),
+            date: entryDate,
+            source: 'IMPOR',
+            supplier: entrySupplier,
+            qty: addImpor,
+            cost: newCost,
+            note: entryNote
+          });
+        }
+
         if (entry.name) existing.name = String(entry.name).trim();
-        if (entry.source) existing.source = String(entry.source).trim().toUpperCase();
-        if (entry.supplier) existing.supplier = String(entry.supplier).trim();
-        if (entry.date) existing.date = entry.date;
+        if (entrySupplier) existing.supplier = entrySupplier;
+        if (entryDate) existing.date = entryDate;
 
         if (!existing.manualPrice && !existing.isCustomMargin) {
           existing.margin = getDefaultMargin(existing.cost);
@@ -1493,14 +1924,41 @@
         return 'merged';
       }
 
+      const initBatches = [];
+      if (addLokal > 0) {
+        initBatches.push({
+          id: 'batch-' + Date.now() + '-L-' + Math.random().toString(36).slice(2, 5),
+          date: entryDate,
+          source: 'LOKAL',
+          supplier: entrySupplier,
+          qty: addLokal,
+          cost: newCost,
+          note: entryNote
+        });
+      }
+      if (addImpor > 0) {
+        initBatches.push({
+          id: 'batch-' + Date.now() + '-I-' + Math.random().toString(36).slice(2, 5),
+          date: entryDate,
+          source: 'IMPOR',
+          supplier: entrySupplier,
+          qty: addImpor,
+          cost: newCost,
+          note: entryNote
+        });
+      }
+
       const item = normalizeStockItem({
         id: 'sku-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
         sku,
         name: entry.name || sku,
-        source: entry.source || 'LOKAL',
-        supplier: entry.supplier || '',
-        date: entry.date || getTodayLocal(),
+        source: computeItemSource(addLokal, addImpor, rawSrc),
+        supplier: entrySupplier,
+        date: entryDate,
         qty: addQty,
+        qtyLokal: addLokal,
+        qtyImpor: addImpor,
+        batches: initBatches,
         cost: newCost,
         adminPct: 11,
         otherType: 'rp',
@@ -1524,22 +1982,51 @@
       const qty = Math.max(0, Math.round(Number(document.getElementById('stock-qty').value) || 0));
       const cost = Math.max(0, parseRibuan(document.getElementById('stock-cost').value));
 
-      const result = mergeOrAddStockItem({ sku, name, source, supplier, date, qty, cost });
+      const result = mergeOrAddStockItem({ sku, name, source, supplier, date, qty, cost, note: 'Input manual' });
+      const updated = state.stock.find(i => i.sku === sku);
       e.target.reset();
       document.getElementById('stock-qty').value = 1;
       document.getElementById('stock-date').value = getTodayLocal();
       persistState(true);
       renderAll();
-      showToast(result === 'merged'
-        ? `SKU ${sku} diperbarui (stok ditambah & HPP dirata-rata).`
-        : `SKU ${sku} berhasil ditambahkan.`);
+      if (result === 'merged' && updated) {
+        const splitInfo = updated.source === 'CAMPUR'
+          ? ` [CAMPUR · LOKAL: ${updated.qtyLokal}, IMPOR: ${updated.qtyImpor}]`
+          : '';
+        showToast(`SKU ${sku} diperbarui (stok ditambah & HPP dirata-rata)${splitInfo}.`);
+      } else {
+        showToast(`SKU ${sku} berhasil ditambahkan.`);
+      }
     }
 
     function updateStockInline(id, field, value) {
       const item = state.stock.find(i => i.id === id);
       if (!item) return;
+      let extraMsg = '';
       if (field === 'qty') {
-        item.qty = Math.max(0, Math.round(Number(value) || 0));
+        const newQty = Math.max(0, Math.round(Number(value) || 0));
+        const oldQty = Math.max(0, Number(item.qty) || 0);
+        const diff = newQty - oldQty;
+        if (diff > 0) {
+          // Tambah selisih ke sumber terakhir batch (atau sumber item tunggal)
+          const lastBatch = Array.isArray(item.batches) && item.batches.length > 0
+            ? item.batches[item.batches.length - 1]
+            : null;
+          const targetSource = item.source === 'CAMPUR'
+            ? (lastBatch ? getBatchSource(lastBatch.source) : 'LOKAL')
+            : getBatchSource(item.source);
+          if (targetSource === 'IMPOR') item.qtyImpor = (Number(item.qtyImpor) || 0) + diff;
+          else item.qtyLokal = (Number(item.qtyLokal) || 0) + diff;
+          syncItemSource(item);
+          if (item.source === 'CAMPUR') {
+            extraMsg = ` (cek pembagian LOKAL/IMPOR di tombol Batch)`;
+          }
+        } else if (diff < 0) {
+          deductStockBySource(item, Math.abs(diff), 'AUTO');
+          if (item.qtyLokal > 0 || item.qtyImpor > 0) {
+            extraMsg = ` (LOKAL: ${item.qtyLokal}, IMPOR: ${item.qtyImpor})`;
+          }
+        }
       } else if (field === 'cost') {
         const newCost = Math.max(0, parseRibuan(value));
         item.cost = newCost;
@@ -1550,27 +2037,35 @@
       }
       persistState(true);
       renderAll();
-      showToast(`Stok ${item.sku} diperbarui.`);
+      showToast(`Stok ${item.sku} diperbarui${extraMsg}.`);
     }
 
     function deleteStockItem(id) {
       const item = state.stock.find(i => i.id === id);
       if (!item) return;
+      const splitInfo = item.source === 'CAMPUR'
+        ? ` — LOKAL: ${item.qtyLokal}, IMPOR: ${item.qtyImpor}`
+        : ` — ${item.source}`;
       openDeleteModal(
         'stock',
         id,
         'Hapus Stok SKU?',
-        `${item.sku} — ${item.name} (Qty: ${Number(item.qty) || 0} pcs, HPP: ${formatRp(item.cost)}).`
+        `${item.sku} — ${item.name} (Qty: ${Number(item.qty) || 0} pcs${splitInfo}, HPP: ${formatRp(item.cost)}).`
       );
     }
 
     function renderStockTable() {
       const q = (document.getElementById('stock-search')?.value || '').toLowerCase();
       const cat = document.getElementById('stock-category-filter')?.value || 'ALL';
+      const srcFilter = document.getElementById('stock-source-filter')?.value || 'ALL';
       const filtered = state.stock.filter(i => {
-        const matchQ = (i.sku || '').toLowerCase().includes(q) || (i.name || '').toLowerCase().includes(q);
+        const supText = getUniqueSuppliers(i).join(' ').toLowerCase();
+        const matchQ = (i.sku || '').toLowerCase().includes(q)
+          || (i.name || '').toLowerCase().includes(q)
+          || supText.includes(q);
         const matchCat = cat === 'ALL' || getCategory(i.sku) === cat;
-        return matchQ && matchCat;
+        const matchSrc = srcFilter === 'ALL' || String(i.source || '').toUpperCase() === srcFilter;
+        return matchQ && matchCat && matchSrc;
       });
       const rows = applySortMode(filtered, sortState.stock);
       updateSortIndicators('stock');
@@ -1582,6 +2077,21 @@
       }
       tbody.innerHTML = rows.map(i => {
         const qty = Number(i.qty) || 0;
+        const qtyL = Number(i.qtyLokal) || 0;
+        const qtyI = Number(i.qtyImpor) || 0;
+        const batchCount = Array.isArray(i.batches) ? i.batches.length : 0;
+        const suppliers = getUniqueSuppliers(i);
+        const supSummary = suppliers.length === 0
+          ? ''
+          : (suppliers.length === 1
+              ? escapeHtml(suppliers[0])
+              : `${escapeHtml(suppliers[0])} <span class="text-slate-400">+${suppliers.length - 1}</span>`);
+        const splitPills = i.source === 'CAMPUR'
+          ? `<div class="mt-1 flex flex-wrap gap-1 text-[10px] font-semibold">
+               <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">LOKAL: ${qtyL}</span>
+               <span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">IMPOR: ${qtyI}</span>
+             </div>`
+          : '';
         const safeId = escapeHtml(i.id);
         const qtyBadge = qty === 0
           ? '<span class="inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-100 text-rose-700">Habis</span>'
@@ -1591,7 +2101,16 @@
         return `<tr class="hover:bg-slate-50">
           <td class="px-4 py-3 font-mono font-bold text-slate-900 whitespace-nowrap">${escapeHtml(i.sku)}</td>
           <td class="px-4 py-3 min-w-[180px]">${escapeHtml(i.name)}</td>
-          <td class="px-4 py-3 text-xs text-slate-600 whitespace-nowrap"><span class="font-semibold">${escapeHtml(i.source || '-')}</span>${i.supplier ? ' • ' + escapeHtml(i.supplier) : ''}</td>
+          <td class="px-4 py-3 text-xs text-slate-600 min-w-[170px]">
+            <div class="flex flex-wrap items-center gap-1.5">
+              ${renderSourceBadge(i.source)}
+              ${supSummary ? `<span class="text-slate-600">${supSummary}</span>` : ''}
+            </div>
+            ${splitPills}
+            <button type="button" onclick="openBatchModal('${safeId}')" class="mt-1 text-[11px] font-semibold text-indigo-600 hover:underline cursor-pointer">
+              Riwayat Batch (${batchCount})
+            </button>
+          </td>
           <td class="px-4 py-3 text-xs text-slate-500 whitespace-nowrap">${escapeHtml(i.date || '-')}</td>
           <td class="px-4 py-3 text-center align-top">
             <div class="inline-flex flex-col items-center">
@@ -1609,25 +2128,137 @@
       }).join('');
     }
 
+    // ==================== MODAL RIWAYAT BATCH & KOMPOSISI SUMBER ====================
+    function openBatchModal(id) {
+      const item = state.stock.find(i => i.id === id);
+      if (!item) return;
+      activeBatchItemId = id;
+      renderBatchModalContent(item);
+      document.getElementById('batch-history-modal')?.classList.remove('hidden');
+    }
+
+    function closeBatchModal() {
+      activeBatchItemId = null;
+      document.getElementById('batch-history-modal')?.classList.add('hidden');
+    }
+
+    function renderBatchModalContent(item) {
+      const titleEl = document.getElementById('batch-modal-title');
+      const badgeEl = document.getElementById('batch-modal-source-badge');
+      const subEl = document.getElementById('batch-modal-subtitle');
+      const hppEl = document.getElementById('batch-modal-hpp');
+      const totalEl = document.getElementById('batch-modal-total');
+      const lokalInput = document.getElementById('batch-edit-lokal');
+      const imporInput = document.getElementById('batch-edit-impor');
+      const supEl = document.getElementById('batch-modal-suppliers');
+      const countEl = document.getElementById('batch-modal-count');
+      const tbody = document.getElementById('batch-modal-tbody');
+
+      if (titleEl) titleEl.textContent = item.sku;
+      if (badgeEl) badgeEl.innerHTML = renderSourceBadge(item.source);
+      if (subEl) subEl.textContent = item.name;
+      if (hppEl) hppEl.textContent = formatRp(item.cost);
+      if (totalEl) totalEl.textContent = formatRibuan(item.qty);
+      if (lokalInput) lokalInput.value = Number(item.qtyLokal) || 0;
+      if (imporInput) imporInput.value = Number(item.qtyImpor) || 0;
+
+      const suppliers = getUniqueSuppliers(item);
+      if (supEl) {
+        supEl.innerHTML = suppliers.length === 0
+          ? '<span class="text-slate-400">Belum ada catatan supplier.</span>'
+          : suppliers.map(s => `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 font-medium">${escapeHtml(s)}</span>`).join('');
+      }
+
+      const batches = Array.isArray(item.batches)
+        ? item.batches.map((b, idx) => ({ ...b, _idx: idx })).sort((a, b) => (b.date || '').localeCompare(a.date || '') || b._idx - a._idx)
+        : [];
+      if (countEl) countEl.textContent = `${batches.length} batch`;
+      if (!tbody) return;
+      if (batches.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="px-4 py-6 text-center text-slate-400">Belum ada riwayat batch masuk.</td></tr>';
+        return;
+      }
+      const safeItemId = escapeHtml(item.id);
+      tbody.innerHTML = batches.map(b => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-3 py-2.5 text-slate-500 whitespace-nowrap">${escapeHtml(b.date || '-')}</td>
+          <td class="px-3 py-2.5 whitespace-nowrap">${renderSourceBadge(b.source)}</td>
+          <td class="px-3 py-2.5 font-medium text-slate-800">${escapeHtml(b.supplier || '-')}</td>
+          <td class="px-3 py-2.5 text-center font-bold text-slate-900">${formatRibuan(b.qty)}</td>
+          <td class="px-3 py-2.5 text-right font-semibold whitespace-nowrap">${formatRp(b.cost)}</td>
+          <td class="px-3 py-2.5 text-slate-500">${escapeHtml(b.note || '-')}</td>
+          <td class="px-3 py-2.5 text-center whitespace-nowrap">
+            <button type="button" onclick="deleteBatchEntry('${safeItemId}', '${escapeHtml(b.id)}')" class="text-[11px] text-rose-600 hover:underline cursor-pointer">Hapus</button>
+          </td>
+        </tr>`).join('');
+    }
+
+    function saveBatchSplit() {
+      const item = state.stock.find(i => i.id === activeBatchItemId);
+      if (!item) return;
+      const newLokal = Math.max(0, Math.round(Number(document.getElementById('batch-edit-lokal')?.value) || 0));
+      const newImpor = Math.max(0, Math.round(Number(document.getElementById('batch-edit-impor')?.value) || 0));
+      item.qtyLokal = newLokal;
+      item.qtyImpor = newImpor;
+      syncItemSource(item);
+      persistState(true);
+      renderAll();
+      showToast(`Pembagian stok ${item.sku} disimpan (LOKAL: ${newLokal}, IMPOR: ${newImpor}).`);
+    }
+
+    function prefillStockFormFromBatch() {
+      const item = state.stock.find(i => i.id === activeBatchItemId);
+      closeBatchModal();
+      if (!item) return;
+      const skuEl = document.getElementById('stock-sku');
+      const nameEl = document.getElementById('stock-name');
+      const qtyEl = document.getElementById('stock-qty');
+      const costEl = document.getElementById('stock-cost');
+      if (skuEl) skuEl.value = item.sku;
+      if (nameEl) nameEl.value = item.name;
+      if (qtyEl) qtyEl.value = 1;
+      if (costEl) costEl.value = formatRibuan(item.cost);
+      skuEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setTimeout(() => qtyEl?.focus(), 200);
+      showToast(`Form siap untuk menambah batch baru ${item.sku}.`);
+    }
+
+    function deleteBatchEntry(itemId, batchId) {
+      const item = state.stock.find(i => i.id === itemId);
+      if (!item || !Array.isArray(item.batches)) return;
+      const batch = item.batches.find(b => b.id === batchId);
+      if (!batch) return;
+      openDeleteModal(
+        'batch',
+        { itemId, batchId },
+        'Hapus Catatan Batch?',
+        `${item.sku} · ${batch.source} (${batch.supplier || 'tanpa supplier'}, ${batch.qty} pcs @ ${formatRp(batch.cost)}). Hanya menghapus catatan riwayat masuk (Qty stok saat ini tidak berubah).`
+      );
+    }
+
     function downloadStockTemplateCSV() {
+      const today = getTodayLocal();
       const csv = [
         'SKU,Nama Barang,Sumber,Supplier,Tanggal,Qty,Modal Murni (HPP)',
-        'PSUDEL002,PSU DELL 300W SFF,IMPOR,TAOBAO,' + getTodayLocal() + ',5,320000'
+        `PSUDEL002,PSU DELL 300W SFF,IMPOR,TAOBAO,${today},5,320000`,
+        `PSUDEL002,PSU DELL 300W SFF,LOKAL,TOKO LOKAL,${today},3,360000`
       ].join('\n');
       triggerDownloadCSV('template-import-stok-2ndpc.csv', csv, 'Template CSV stok berhasil diunduh.');
     }
 
     function exportStockCSV() {
-      const header = 'SKU,Nama Barang,Sumber,Supplier,Tanggal,Qty,Modal Murni (HPP)';
+      const header = 'SKU,Nama Barang,Sumber,Supplier,Tanggal,Qty,Modal Murni (HPP),Qty Lokal,Qty Impor';
       const sorted = applySortMode(state.stock, sortState.stock);
       const lines = sorted.map(i => [
         csvEscape(i.sku),
         csvEscape(i.name),
         csvEscape(i.source || 'LOKAL'),
-        csvEscape(i.supplier || ''),
+        csvEscape(getUniqueSuppliers(i).join(' | ')),
         csvEscape(i.date || ''),
         Number(i.qty) || 0,
-        Math.round(Number(i.cost) || 0)
+        Math.round(Number(i.cost) || 0),
+        Number(i.qtyLokal) || 0,
+        Number(i.qtyImpor) || 0
       ].join(','));
       triggerDownloadCSV(`stok-2ndpc-${getTodayLocal()}.csv`, [header, ...lines].join('\n'), 'Data stok berhasil diexport ke CSV.');
     }
@@ -1658,7 +2289,14 @@
             const costRaw = parseCsvNumber(cols[6]);
             const qty = !isNaN(qtyRaw) && qtyRaw >= 0 ? Math.round(qtyRaw) : 0;
             const cost = !isNaN(costRaw) && costRaw >= 0 ? Math.round(costRaw) : 0;
-            const res = mergeOrAddStockItem({ sku, name, source, supplier, date, qty, cost });
+            const qtyLokalRaw = cols[7] !== undefined && cols[7] !== '' ? parseCsvNumber(cols[7]) : NaN;
+            const qtyImporRaw = cols[8] !== undefined && cols[8] !== '' ? parseCsvNumber(cols[8]) : NaN;
+            const entry = { sku, name, source, supplier, date, qty, cost, note: 'Import CSV' };
+            if (!isNaN(qtyLokalRaw) && !isNaN(qtyImporRaw)) {
+              entry.qtyLokal = qtyLokalRaw;
+              entry.qtyImpor = qtyImporRaw;
+            }
+            const res = mergeOrAddStockItem(entry);
             if (res === 'added') added++;
             else if (res === 'merged') merged++;
             else skipped++;
@@ -1875,12 +2513,41 @@
       if (!el) return;
       const current = el.value || '';
       const sorted = applySortMode(state.stock, 'sku_asc');
-      el.innerHTML = '<option value="">Pilih SKU</option>' + sorted.map(i =>
-        `<option value="${escapeHtml(i.id)}">${escapeHtml(i.sku)} — ${escapeHtml(i.name)} (Stok: ${i.qty})</option>`
-      ).join('');
+      el.innerHTML = '<option value="">Pilih SKU</option>' + sorted.map(i => {
+        const splitHint = i.source === 'CAMPUR'
+          ? ` — L:${i.qtyLokal}/I:${i.qtyImpor}`
+          : (i.qty > 0 ? ` — ${i.source}` : '');
+        return `<option value="${escapeHtml(i.id)}">${escapeHtml(i.sku)} — ${escapeHtml(i.name)} (Stok: ${i.qty}${splitHint})</option>`;
+      }).join('');
       if (state.stock.some(i => i.id === current)) {
         el.value = current;
       }
+      updateSaleSourceOptions(state.stock.find(i => i.id === el.value) || null);
+    }
+
+    function updateSaleSourceOptions(item) {
+      const sel = document.getElementById('sale-source-pick');
+      if (!sel) return;
+      const cur = sel.value || 'AUTO';
+      if (!item) {
+        sel.innerHTML = `
+          <option value="AUTO">Otomatis (FIFO)</option>
+          <option value="LOKAL">LOKAL</option>
+          <option value="IMPOR">IMPOR</option>
+        `;
+        sel.value = ['AUTO', 'LOKAL', 'IMPOR'].includes(cur) ? cur : 'AUTO';
+        return;
+      }
+      const l = Number(item.qtyLokal) || 0;
+      const m = Number(item.qtyImpor) || 0;
+      sel.innerHTML = `
+        <option value="AUTO">Otomatis (FIFO)</option>
+        <option value="LOKAL" ${l === 0 ? 'disabled' : ''}>LOKAL (Sisa: ${l})</option>
+        <option value="IMPOR" ${m === 0 ? 'disabled' : ''}>IMPOR (Sisa: ${m})</option>
+      `;
+      if (cur === 'LOKAL' && l > 0) sel.value = 'LOKAL';
+      else if (cur === 'IMPOR' && m > 0) sel.value = 'IMPOR';
+      else sel.value = 'AUTO';
     }
 
     function recalcSaleFeesFromCurrent() {
@@ -1919,6 +2586,7 @@
       const p = calcPricing(item);
       const unitPrice = priceType === 'reseller' ? p.resellerPrice : p.generalPrice;
       if (priceEl) priceEl.value = formatRibuan(unitPrice);
+      updateSaleSourceOptions(item);
       recalcSaleFeesFromCurrent();
       updateSalePreview();
     }
@@ -1975,6 +2643,7 @@
       }
 
       const priceType = document.getElementById('sale-price-type').value || 'general';
+      const preferredSource = document.getElementById('sale-source-pick')?.value || 'AUTO';
       const unitPrice = parseRibuan(document.getElementById('sale-price').value);
       const adminFee = parseRibuan(document.getElementById('sale-admin-fee').value);
       const otherFee = parseRibuan(document.getElementById('sale-other-fee').value);
@@ -1985,7 +2654,7 @@
       const hppTotal = costUnit * qty;
       const profit = omzet - hppTotal - adminFee - otherFee;
 
-      item.qty = Math.max(0, (Number(item.qty) || 0) - qty);
+      const { deductedLokal, deductedImpor, saleSourceLabel } = deductStockBySource(item, qty, preferredSource);
       if (!Array.isArray(state.sales)) state.sales = [];
       state.sales.unshift({
         id: 'sale-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
@@ -1995,6 +2664,9 @@
         name: item.name,
         qty,
         priceType,
+        source: saleSourceLabel,
+        deductedLokal,
+        deductedImpor,
         price: unitPrice,
         unitPrice,
         costUnit,
@@ -2012,10 +2684,14 @@
       document.getElementById('sale-qty').value = 1;
       document.getElementById('sale-admin-fee').value = '0';
       document.getElementById('sale-other-fee').value = '0';
+      updateSaleSourceOptions(null);
       persistState(true);
       renderAll();
       updateSalePreview();
-      showToast(`Penjualan ${item.sku} (${qty} pcs) berhasil dicatat.`);
+      const splitInfo = saleSourceLabel === 'CAMPUR'
+        ? ` [${deductedLokal} LOKAL + ${deductedImpor} IMPOR]`
+        : ` [${saleSourceLabel}]`;
+      showToast(`Penjualan ${item.sku} (${qty} pcs)${splitInfo} berhasil dicatat.`);
     }
 
     function deleteSale(id) {
@@ -2060,12 +2736,24 @@
         const typeBadge = s.priceType === 'reseller'
           ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 text-[10px] font-semibold">Qty &gt;5pcs</span>'
           : '';
+        let srcBadge = '';
+        if (s.source) {
+          const srcTitle = s.source === 'CAMPUR'
+            ? `LOKAL: ${Number(s.deductedLokal) || 0} · IMPOR: ${Number(s.deductedImpor) || 0}`
+            : s.source;
+          const srcClass = s.source === 'CAMPUR'
+            ? 'bg-amber-50 text-amber-800 border-amber-200'
+            : (s.source === 'IMPOR'
+                ? 'bg-blue-50 text-blue-700 border-blue-200'
+                : 'bg-emerald-50 text-emerald-700 border-emerald-200');
+          srcBadge = `<span class="ml-1 px-1.5 py-0.5 rounded border text-[10px] font-semibold ${srcClass}" title="${escapeHtml(srcTitle)}">${escapeHtml(s.source)}</span>`;
+        }
         const noteHtml = s.note ? `<div class="text-[11px] text-slate-400">${escapeHtml(s.note)}</div>` : '';
         return `<tr class="hover:bg-slate-50">
           <td class="px-4 py-3 text-xs text-slate-500 whitespace-nowrap">${escapeHtml(s.date || '-')}</td>
           <td class="px-4 py-3 font-mono font-bold text-slate-900 whitespace-nowrap">${escapeHtml(s.sku || '-')}</td>
           <td class="px-4 py-3 min-w-[160px]">
-            <div class="font-medium text-slate-900">${escapeHtml(s.name || '-')}${typeBadge}</div>
+            <div class="font-medium text-slate-900">${escapeHtml(s.name || '-')}${typeBadge}${srcBadge}</div>
             ${noteHtml}
           </td>
           <td class="px-4 py-3 text-center font-semibold">${qty}</td>
@@ -2082,9 +2770,9 @@
     function downloadSalesTemplateCSV() {
       const today = getTodayLocal();
       const csv = [
-        'Tanggal,SKU,Qty,Tipe Harga,Harga Jual,Biaya Admin,Biaya Lain,Catatan',
-        `${today},PSUDEL001,1,general,,,,Contoh Harga Umum (biaya otomatis dari Harga Jual)`,
-        `${today},PSUDEL001,6,reseller,,,,Contoh Qty >5pcs (Admin & Biaya Lain otomatis 0)`
+        'Tanggal,SKU,Qty,Tipe Harga,Harga Jual,Biaya Admin,Biaya Lain,Catatan,Sumber Stok',
+        `${today},PSUDEL001,1,general,,,,Contoh Harga Umum (biaya otomatis dari Harga Jual),AUTO`,
+        `${today},PSUDEL001,6,reseller,,,,Contoh Qty >5pcs (Admin & Biaya Lain otomatis 0),IMPOR`
       ].join('\n');
       triggerDownloadCSV('template-import-penjualan-2ndpc.csv', csv, 'Template CSV penjualan berhasil diunduh.');
     }
@@ -2145,12 +2833,14 @@
                       : Math.round(p.otherVal) * qty));
 
             const note = (cols[7] || '').trim();
+            const rawSrcPick = (cols[8] || 'AUTO').trim().toUpperCase();
+            const preferredSource = ['LOKAL', 'IMPOR'].includes(rawSrcPick) ? rawSrcPick : 'AUTO';
             const costUnit = Number(item.cost) || 0;
             const omzet = unitPrice * qty;
             const hppTotal = costUnit * qty;
             const profit = omzet - hppTotal - adminFee - otherFee;
 
-            item.qty = Math.max(0, (Number(item.qty) || 0) - qty);
+            const { deductedLokal, deductedImpor, saleSourceLabel } = deductStockBySource(item, qty, preferredSource);
             state.sales.unshift({
               id: 'sale-' + Date.now() + '-' + i + '-' + Math.random().toString(36).slice(2, 5),
               date,
@@ -2159,6 +2849,9 @@
               name: item.name,
               qty,
               priceType,
+              source: saleSourceLabel,
+              deductedLokal,
+              deductedImpor,
               price: unitPrice,
               unitPrice,
               costUnit,
@@ -2377,6 +3070,11 @@
       renderSalesTable();
       renderExpensesTable();
       renderPublicPriceList();
+      if (activeBatchItemId) {
+        const activeItem = state.stock.find(i => i.id === activeBatchItemId);
+        if (activeItem) renderBatchModalContent(activeItem);
+        else closeBatchModal();
+      }
     }
 
     // Inisialisasi saat halaman siap
@@ -2402,6 +3100,7 @@
           closeDeleteModal();
           closeChangePinModal();
           closeFileExportModal();
+          closeBatchModal();
         }
       });
     });
