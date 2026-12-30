@@ -1063,7 +1063,7 @@
     }
 
     window.pushCloudState = async function(dataToSave) {
-      if (!isCloudReady || !stateDocRef) return;
+      if (!stateDocRef) return;
       try {
         await setDoc(stateDocRef, {
           stocks: Array.isArray(dataToSave.stocks) ? dataToSave.stocks : [],
@@ -1075,6 +1075,74 @@
       } catch (err) {
         console.warn('Gagal sinkron ke cloud:', err);
         window.setCloudStatus?.('offline', 'Gagal Sync Cloud');
+      }
+    };
+
+    window.initFirebaseSync = async function() {
+      const firebaseConfig = getFirebaseConfig();
+      if (!firebaseConfig) {
+        window.setCloudStatus?.('offline', 'Offline (Lokal)');
+        return;
+      }
+
+      window.setCloudStatus?.('connecting', 'Menghubungkan Cloud...');
+      const timeoutId = setTimeout(() => {
+        if (!isCloudReady) {
+          window.setCloudStatus?.('offline', 'Offline (Lokal)');
+        }
+      }, 15000);
+
+      try {
+        if (!db) {
+          const app = initializeApp(firebaseConfig);
+          db = getFirestore(app);
+          auth = getAuth(app);
+        }
+
+        // Login anonymous opsional (jika gagal, tetap lanjut baca Firestore)
+        try {
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            const cred = await signInWithCustomToken(auth, __initial_auth_token);
+            currentUser = cred.user;
+          } else {
+            const cred = await signInAnonymously(auth);
+            currentUser = cred.user;
+          }
+        } catch (authErr) {
+          console.warn('Auth dilewati, lanjut Firestore:', authErr?.code || authErr);
+        }
+
+        stateDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'app_state', 'main');
+
+        if (unsubscribeSnap) unsubscribeSnap();
+        unsubscribeSnap = onSnapshot(
+          stateDocRef,
+          (snap) => {
+            clearTimeout(timeoutId);
+            isCloudReady = true;
+            if (snap.exists()) {
+              window.setCloudStatus?.('connected', 'Cloud Aktif');
+              window.applyCloudState?.(snap.data());
+            } else if (!snap.metadata.fromCache) {
+              window.setCloudStatus?.('connected', 'Cloud Aktif');
+              window.pushCloudState?.(state);
+            } else {
+              window.setCloudStatus?.('offline', 'Offline (Lokal)');
+            }
+          },
+          (err) => {
+            clearTimeout(timeoutId);
+            console.warn('Firestore snapshot error:', err);
+            isCloudReady = false;
+            const code = err?.code || '';
+            window.setCloudStatus?.('offline', code === 'permission-denied' ? 'Akses Cloud Ditolak' : `Offline (${code || 'Error'})`);
+          }
+        );
+      } catch (err) {
+        clearTimeout(timeoutId);
+        console.warn('Firebase init error:', err);
+        const code = err?.code || '';
+        window.setCloudStatus?.('offline', code ? `Offline (${code})` : 'Offline (Lokal)');
       }
     };
 
